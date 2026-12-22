@@ -27,14 +27,26 @@ There are two editions of the same code:
 curl -fsSL https://raw.githubusercontent.com/abuwalid1998/PrivAI/main/install.sh | bash
 ```
 
-**Windows 10 and 11.** In PowerShell:
+**Windows 10 and 11.** On this page choose **Code**, then **Download ZIP**. Extract the ZIP to a short path such as `C:\PrivAI` and double-click **`setup-windows.bat`**. It installs what is missing, prepares the project, starts PrivAI and opens the browser. Double-click it again to start PrivAI the next time. If Windows shows "Windows protected your PC", choose **More info**, then **Run anyway**.
+
+If something fails, the window stays open, shows the error and says what to do. Everything is also written to `privai-setup.log` and `privai-app.log`. These options help further:
+
+| Command | Does |
+|---|---|
+| `setup-windows.bat --repair` | Installs all packages again. Your data stays |
+| `setup-windows.bat --port 8090` | Uses another port |
+| `setup-windows.bat --setup-only` | Prepares everything, but does not start |
+
+On every system, `privai.py --debug` starts PrivAI with the same detailed messages.
+
+You can also install from PowerShell, without starting PrivAI:
 
 ```powershell
 irm https://raw.githubusercontent.com/abuwalid1998/PrivAI/main/install.ps1 -OutFile install.ps1
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
-Both print the command that starts PrivAI. Run them again to update; your data is kept. If your Python or Node.js is missing or the wrong version, the installer puts a private copy in the project's `.tools` folder and leaves your system's version alone. Options are at the top of each file.
+`install.sh` and `install.ps1` print the command that starts PrivAI. Run them again to update; your data is kept. If your Python or Node.js is missing or the wrong version, the installer puts a private copy in the project's `.tools` folder and leaves your system's version alone. Options are at the top of each file.
 
 **By hand.** With Python 3.11 to 3.13 and Node.js 20.19 or 22.12 and newer already installed:
 
