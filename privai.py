@@ -53,7 +53,7 @@ def prepare(dev: bool) -> None:
     stamp = VENV / ("dev" if dev else "run")
     ok, h = stamp_ok(stamp, [BACK / "requirements.txt", BACK / "constraints.txt", reqs])
     if not ok:
-        print("Installing the Python packages. The first time takes a few minutes.")
+        print("Installing the Python packages. The first time takes a few minutes.", flush=True)
         if not PY.exists():
             run([sys.executable, "-m", "venv", VENV])
         run([PY, "-m", "pip", "install", "-q", "--disable-pip-version-check", "-r", reqs, "-c", BACK / "constraints.txt"])
@@ -65,7 +65,7 @@ def prepare(dev: bool) -> None:
         npm = shutil.which("npm")
         if not npm:
             sys.exit("Node.js 20 or newer is needed once, to build the interface. Install it from nodejs.org and run this again.")
-        print("Building the interface.")
+        print("Building the interface.", flush=True)
         run([npm, "ci", "--silent", "--no-audit", "--no-fund"], FRONT)
         run([npm, "run", "--silent", "build"], FRONT, stdout=subprocess.DEVNULL)
         stamp.write_text(h)

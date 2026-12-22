@@ -44,6 +44,25 @@ x-app-secrets: &app-secrets
   - privai_s3_access_key
   - privai_s3_secret_key
 
+x-api: &api
+  <<: *hardening
+  image: privai/app:${PRIVAI_VERSION:-1.0.0}
+  environment: *app-env
+  secrets: *app-secrets
+  volumes: ["artifacts:/data"]
+  networks: [edge, data, vault, gateway]
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    redis: { condition: service_healthy }
+    vault: { condition: service_healthy }
+    gateway: { condition: service_healthy }
+  healthcheck: &health
+    test: ["CMD", "python", "-c", "import urllib.request as u; u.build_opener(u.ProxyHandler({})).open('http://localhost:8080/health', timeout=4)"]
+    interval: 15s
+    timeout: 6s
+    retries: 8
+    start_period: 40s
+
 services:
   proxy:
     <<: *hardening
@@ -54,25 +73,10 @@ services:
     secrets: [tls_cert, tls_key]
     networks: [edge]
 
-  api: &api
-    <<: *hardening
-    image: privai/app:${PRIVAI_VERSION:-1.0.0}
+  # Builds the image that the worker, scheduler, gateway and migration also use
+  api:
+    <<: *api
     build: { context: ../.., dockerfile: deployment/docker/Dockerfile, target: app, args: { REGISTRY: "${REGISTRY:-docker.io}", WITH_OCR: "${WITH_OCR:-1}" } }
-    environment: *app-env
-    secrets: *app-secrets
-    volumes: ["artifacts:/data"]
-    networks: [edge, data, vault, gateway]
-    depends_on:
-      migrate: { condition: service_completed_successfully }
-      redis: { condition: service_healthy }
-      vault: { condition: service_healthy }
-      gateway: { condition: service_healthy }
-    healthcheck: &health
-      test: ["CMD", "python", "-c", "import urllib.request as u; u.build_opener(u.ProxyHandler({})).open('http://localhost:8080/health', timeout=4)"]
-      interval: 15s
-      timeout: 6s
-      retries: 8
-      start_period: 40s
 
   worker:
     <<: *api

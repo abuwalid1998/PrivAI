@@ -67,7 +67,7 @@ basics() {
 }
 
 ocr() {
-  if have tesseract && tesseract --list-langs 2>&1 | grep -qx ara; then return; fi
+  if have tesseract && grep -qx ara <<<"$(tesseract --list-langs 2>&1)"; then return; fi
   say "Installing Tesseract with English and Arabic, to read scanned images"
   local p
   if [ "$OS" = darwin ]; then p=(tesseract tesseract-lang)
