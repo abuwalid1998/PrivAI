@@ -87,6 +87,7 @@ function JobView({ job, task, open, reload }: { job: Job; task: Task; open: bool
     {main?.release === 'HELD' && <Alert severity="warning" sx={{ mt: 1.5 }}>The report was checked and held. A reviewer has to release it.<Findings a={main} /></Alert>}
     {main?.release === 'REJECTED' && <Alert severity="error" sx={{ mt: 1.5 }}>A reviewer rejected this report.</Alert>}
     {main?.release === 'AVAILABLE' && main.scan_findings.length > 0 && <Alert severity="info" sx={{ mt: 1.5 }}><Findings a={main} /></Alert>}
+    {full?.report && job.provider !== 'builtin' && <Typography color="text.secondary" sx={{ mt: 1.5 }}>Written by an AI model. Check its figures and wording against your data before you use it.</Typography>}
     {full?.report && <Box sx={{ mt: 1 }}><Report md={full.report} /></Box>}
     {main?.release === 'AVAILABLE' && open && task.department === me.department && <Button variant="contained" sx={{ mt: 2 }} onClick={() => setExporting(true)}>Download report</Button>}
     {files.length > 0 && <Box sx={{ mt: 2 }}><Typography variant="h3">Files</Typography>{files.map(f => <Box key={f.id} sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>

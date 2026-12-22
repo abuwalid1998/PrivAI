@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import metrics
@@ -96,6 +97,11 @@ def create_app() -> FastAPI:
         return JSONResponse({"detail": {"message": f"Nothing was released: {exc}."}}, 503)
     for kind in (VaultError, StorageError, ProviderError):
         app.add_exception_handler(kind, closed)
+
+    @app.exception_handler(OperationalError)
+    async def no_database(_, exc: OperationalError):
+        log.error("fail closed: database: %s", type(exc.orig).__name__)
+        return JSONResponse({"detail": {"message": "The database cannot be reached. Nothing was released. Try again shortly."}}, 503)
 
     @app.exception_handler(Exception)
     async def crash(_, exc: Exception):

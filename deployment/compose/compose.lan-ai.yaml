@@ -1,0 +1,9 @@
+# For AI servers outside this Docker host (vLLM on another machine, or an approved
+# external provider). Gives the AI gateway a route out; restrict it to those
+# addresses in your firewall.
+#   docker compose -f compose.yaml -f compose.lan-ai.yaml up -d
+services:
+  gateway:
+    networks: [gateway, models, lan-ai]
+networks:
+  lan-ai: {}

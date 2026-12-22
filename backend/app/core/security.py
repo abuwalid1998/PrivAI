@@ -98,9 +98,12 @@ class OIDC:
             raise OIDCError("The sign-in took too long. Try again.") from exc
         if not secrets.compare_digest(c["s"], state):
             raise OIDCError("The sign-in response does not match the request.")
-        r = httpx.post(self.meta["token_endpoint"], timeout=10, data={
-            "grant_type": "authorization_code", "code": code, "redirect_uri": self.redirect_uri, "code_verifier": c["v"],
-            "client_id": self.cfg.oidc_client_id, "client_secret": self.cfg.oidc_client_secret})
+        try:
+            r = httpx.post(self.meta["token_endpoint"], timeout=10, data={
+                "grant_type": "authorization_code", "code": code, "redirect_uri": self.redirect_uri, "code_verifier": c["v"],
+                "client_id": self.cfg.oidc_client_id, "client_secret": self.cfg.oidc_client_secret})
+        except httpx.HTTPError as exc:
+            raise OIDCError("The sign-in service cannot be reached.") from exc
         if r.status_code != 200:
             raise OIDCError("The sign-in service refused the login.")
         try:

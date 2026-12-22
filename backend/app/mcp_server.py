@@ -7,12 +7,14 @@ agent can do exactly what that key's AGENT role allows. There is no tool that
 returns an original value; ``request_detokenization`` only asks a person."""
 from __future__ import annotations
 
+import logging
 import os
 from typing import Any
 
 import httpx
 from mcp.server import MCPServer
 
+logging.getLogger("httpx").setLevel(logging.WARNING)
 mcp = MCPServer("privai-guard", instructions=(
     "Protects institutional data before an AI sees it. Call tokenize_data first, then execute_approved_ai_task with the job_id. "
     "Tokens such as PERSON_7K2M9QXA stand for people; never try to work out who they are."))

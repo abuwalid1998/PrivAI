@@ -1,0 +1,8 @@
+groups:
+  - name: privai
+    rules:
+      - { alert: PrivAIDown, expr: 'up{job=~"privai-.*"} == 0', for: 2m, labels: { severity: critical }, annotations: { summary: "{{ $labels.job }} is not answering" } }
+      - { alert: RestoresRefused, expr: 'increase(privai_detokenize_total{outcome="denied"}[10m]) > 10', labels: { severity: warning }, annotations: { summary: "Many refused attempts to restore real values" } }
+      - { alert: TasksBlocked, expr: 'increase(privai_decisions_total{decision="CRITICAL_BLOCK"}[15m]) > 20', labels: { severity: warning }, annotations: { summary: "Many blocked tasks; check the vault and the detection model" } }
+      - { alert: AIJobsFailing, expr: 'increase(privai_ai_jobs_total{status="FAILED"}[15m]) > 5', labels: { severity: warning }, annotations: { summary: "AI jobs are failing" } }
+      - { alert: ServerErrors, expr: 'sum(increase(privai_http_requests_total{status=~"5.."}[5m])) > 10', labels: { severity: warning }, annotations: { summary: "The API returns errors" } }
