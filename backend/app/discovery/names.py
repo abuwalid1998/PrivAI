@@ -34,6 +34,10 @@ _LABEL = re.compile(rf"(?:السيدة|السيد|الدكتورة|الدكتو�
 _AR_RUN = re.compile(rf"{_AR}(?:\s+{_AR})*")
 _LAT_WORD = re.compile(r"\b[A-Za-z][A-Za-z'’-]+")
 _LAT_TAIL = re.compile(r"(?:\s+(?:(?:Al|El|al|el|Abu|abu|Bin|bin|Ibn|ibn)[ -]?)?[A-Z][A-Za-z'’-]+){1,3}")
+# Words that start the next field of a form. A name stops before them and only before
+# them: cutting at every line break would expose the rest of a name that wraps.
+_FORM = re.compile(r"\s+(?:Account|Balance|Phone|Mobile|Email|Address|National|Passport|Customer|Client|Country|City|Branch|Date|Notes?|Amount|Name|"
+                   r"Number|Status|Total|Department|Currency|Iban|IBAN|ID|Id|Dear|From|To|Subject)\b")
 
 
 def _trim(words: list[str]) -> list[str]:
@@ -57,7 +61,8 @@ def find_names(text: str, whole_value: bool = False) -> list[Span]:
             continue
         tail = _LAT_TAIL.match(text, m.end()) if m.group()[0].isupper() else None
         if tail:
-            out.append(Span("PERSON", m.start(), tail.end(), .85, "names"))
+            cut = next((c.start() for c in _FORM.finditer(text, tail.start(), tail.end()) if c.start() > tail.start()), tail.end())
+            out.append(Span("PERSON", m.start(), cut, .85, "names"))
         else:  # 'ahmad khalil': two known given names in a row, any case
             nxt = _LAT_WORD.match(text, m.end() + 1)
             if nxt and nxt.group().lower() in LATIN:

@@ -87,3 +87,9 @@ def test_zip_bomb_is_refused():
         z.writestr("xl/workbook.xml", b"\0" * (201 * 1024 * 1024))
     with pytest.raises(parsers.ParseError, match="expands"):
         parsers.parse("x.xlsx", b.getvalue())
+
+
+@pytest.mark.parametrize("text,name", [("Customer Ahmad Khalil\nAccount number 1", "Ahmad Khalil"), ("Dear Ahmad\nKhalil, thank you", "Ahmad\nKhalil"),
+                                       ("Ahmad Hassan\nKhalil signed the loan papers today", "Ahmad Hassan\nKhalil"), ("Ahmad Khalil Balance 45", "Ahmad Khalil")])
+def test_names_and_line_breaks(text, name):
+    assert [leaf.value[s.start:s.end] for leaf, s in scan(text).entities() if s.entity_type == "PERSON"] == [name]
