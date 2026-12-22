@@ -1,0 +1,14 @@
+{
+  "models": [
+    {
+      "name": "context-sensitivity",
+      "version": "1.0.0",
+      "file": "context-sensitivity-1.0.0.json",
+      "sha256": "5e43fce9fd2ad48d9118700282dd1858ec5388a1e6a04e972f02eaed300c14f2",
+      "status": "APPROVED",
+      "dataset": "synthetic-templates-v1",
+      "trained": "2026-12-22",
+      "metrics": {}
+    }
+  ]
+}

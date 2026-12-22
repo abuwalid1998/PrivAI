@@ -32,7 +32,8 @@ _STOP = set("""في من على الى إلى عن مع هذا هذه ذلك ا�
 تسكن يعمل تعمل دفع دفعت سحب سحبت أودع أودعت اودع اودعت حول حولت راجع راجعت زار زارت اتصل اتصلت ولديه ولديها وصل وصلت من فرع بنك مدينة""".split())
 _LABEL = re.compile(rf"(?:السيدة|السيد|الدكتورة|الدكتور|الأستاذة|الأستاذ|العميلة|العميل|المريضة|المريض|الموظفة|الموظف|الزبون|المستفيد|اسمه|اسمها|الاسم)\s*:?\s+({_AR}(?:\s+{_AR}){{0,3}})")
 _AR_RUN = re.compile(rf"{_AR}(?:\s+{_AR})*")
-_LAT = re.compile(r"\b([A-Z][a-z'’-]+|[A-Z]{2,})((?:\s+(?:(?:Al|El|al|el|Abu|abu|Bin|bin|Ibn|ibn)[ -]?)?[A-Z][A-Za-z'’-]+){1,3})")
+_LAT_WORD = re.compile(r"\b[A-Za-z][A-Za-z'’-]+")
+_LAT_TAIL = re.compile(r"(?:\s+(?:(?:Al|El|al|el|Abu|abu|Bin|bin|Ibn|ibn)[ -]?)?[A-Z][A-Za-z'’-]+){1,3}")
 
 
 def _trim(words: list[str]) -> list[str]:
@@ -51,9 +52,16 @@ def find_names(text: str, whole_value: bool = False) -> list[Span]:
         if 2 <= len(w) <= 5 and all(re.fullmatch(r"[^\W\d_]+(?:['’-][^\W\d_]+)*", x) for x in w) and (
                 w[0].lower() in LATIN or w[0] in ARABIC):
             return [Span("PERSON", 0, len(text), .9, "names")]
-    for m in _LAT.finditer(text):
-        if m.group(1).lower() in LATIN:
-            out.append(Span("PERSON", *m.span(), .85, "names"))
+    for m in _LAT_WORD.finditer(text):
+        if m.group().lower() not in LATIN:
+            continue
+        tail = _LAT_TAIL.match(text, m.end()) if m.group()[0].isupper() else None
+        if tail:
+            out.append(Span("PERSON", m.start(), tail.end(), .85, "names"))
+        else:  # 'ahmad khalil': two known given names in a row, any case
+            nxt = _LAT_WORD.match(text, m.end() + 1)
+            if nxt and nxt.group().lower() in LATIN:
+                out.append(Span("PERSON", m.start(), nxt.end(), .8, "names"))
     for m in _LABEL.finditer(text):
         kept = _trim(m.group(1).split())
         if kept:

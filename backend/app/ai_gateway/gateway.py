@@ -36,7 +36,8 @@ class EgressRefused(Exception):
 
 
 def canonical(payload: Any) -> bytes:
-    return json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+    # Key order is kept: it is the column order people expect to get back
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
 
 
 def default_config() -> dict:

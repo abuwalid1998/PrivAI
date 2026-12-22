@@ -15,6 +15,10 @@ from .recognizers import INJECTION, Span, find_patterns, normalize, resolve
 Path = tuple  # e.g. (3, "customer_name")
 TOKEN = re.compile(r"\b[A-Z][A-Z_]{1,30}_[0-9A-HJKMNP-TV-Z]{8,16}\b")
 MAX_NER_TEXTS = 5000
+# What a transformation leaves behind; scanning it again would only find itself.
+PLACEHOLDER = re.compile(r"\[[A-Z]+ REMOVED\]|\[generalised\]|\*{4}\w{0,4}(?!\w)")
+# The pipeline scans data and instructions together so they share tokens.
+ROOTS = {"§data": "", "§instructions": "your instructions"}
 
 
 @dataclass
@@ -88,7 +92,7 @@ def lift_keys(value: Any) -> Any:
 def walk(value: Any, path: Path = (), name: str | None = None) -> Iterator[Leaf]:
     if isinstance(value, dict):
         for k, v in value.items():
-            yield from walk(v, (*path, k), k)
+            yield from walk(v, (*path, k), None if k in ROOTS else k)
     elif isinstance(value, list):
         if len(value) >= 32 and all(isinstance(v, float) for v in value):
             yield Leaf(path, name, value)  # a vector is one thing
@@ -101,6 +105,10 @@ def walk(value: Any, path: Path = (), name: str | None = None) -> Iterator[Leaf]
 
 def column(path: Path) -> str:
     """Path with row numbers removed: the unit people think in."""
+    if path and path[0] in ROOTS:
+        if path[0] == "§instructions":
+            return ROOTS[path[0]]
+        path = path[1:]
     return ".".join("*" if isinstance(p, int) else str(p) for p in path) or "text"
 
 
@@ -142,6 +150,8 @@ def scan(data: Any, dictionary: list[dict] | None = None, skip: set[Path] | None
         for m in TOKEN.finditer(text):
             if m.group() in known:
                 body = body[:m.start()] + "\x00" * len(m.group()) + body[m.end():]
+        if known:
+            body = PLACEHOLDER.sub(lambda m: "\x00" * len(m.group()), body)
         if not body.strip("\x00 \n\t"):
             continue
         if INJECTION.search(body):
@@ -205,7 +215,7 @@ def _columns(leaves: list[Leaf], skip: set[Path]) -> None:
     """If most of an unlabelled column is one kind of identifier, treat all of it so."""
     groups: dict[str, list[Leaf]] = defaultdict(list)
     for leaf in leaves:
-        if len(leaf.path) >= 2 and isinstance(leaf.value, (str, int)) and not isinstance(leaf.value, bool) and leaf.path not in skip:
+        if any(isinstance(x, int) for x in leaf.path) and isinstance(leaf.value, (str, int)) and not isinstance(leaf.value, bool) and leaf.path not in skip:
             groups[column(leaf.path)].append(leaf)
     for group in groups.values():
         if len(group) < 5:

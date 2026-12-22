@@ -42,7 +42,7 @@ class Edit:
 @dataclass
 class Transformed:
     data: Any
-    tokens: dict[str, list[str]] = field(default_factory=dict)      # token -> [entity type, scope]
+    tokens: dict[str, list[str]] = field(default_factory=dict)      # token -> [entity type, scope, rule id]
     handled: set[tuple] = field(default_factory=set)                # leaves replaced whole
     blocks: list[dict] = field(default_factory=list)
     applied: list[dict] = field(default_factory=list)
@@ -101,12 +101,13 @@ def _mask(value: str) -> str:
     return "****" + (value[-keep:] if keep else "")
 
 
-def transform(data: Any, scan: ScanResult, policy: Evaluator, vault, tenant: str, scopes: Scopes) -> Transformed:
+def transform(data: Any, scan: ScanResult, policy: Evaluator, vault, tenant: str, scopes: Scopes,
+              skip: set[tuple] = frozenset()) -> Transformed:
     out = Transformed(copy.deepcopy(data))
     doc = policy.doc
     edits: list[Edit] = []
     for leaf in scan.leaves:
-        if leaf.value is None:
+        if leaf.value is None or leaf.path in skip:
             continue
         entity = leaf.whole.entity_type if leaf.whole else None
         whole = policy.decide(leaf.field, entity)
@@ -122,7 +123,9 @@ def transform(data: Any, scan: ScanResult, policy: Evaluator, vault, tenant: str
                 (edits.append(e) if e.match.action != "RETAIN" else out.retained.append((e.span.entity_type, column(leaf.path))))
 
     whole_ids = {id(e.leaf) for e in edits if e.whole}
-    edits += _sweep(scan, edits, whole_ids)
+    edits += _sweep(scan, edits, whole_ids, skip)
+    if any(e.match.action == "BLOCK" for e in edits):
+        vault = DryRunVault()  # nothing will be released, so nothing is stored
 
     # Tokens are requested in one batch so equal values share a token
     wanted, items = [], []
@@ -139,7 +142,7 @@ def transform(data: Any, scan: ScanResult, policy: Evaluator, vault, tenant: str
                       "expires_at": (now + ttl).isoformat()})
     for e, item, token in zip(wanted, items, vault.tokenize(tenant, items)):
         e.replacement = token
-        out.tokens[token] = [item["entity_type"], item["scope_id"]]
+        out.tokens[token] = [item["entity_type"], item["scope_id"], e.match.rule.id if e.match.rule else ""]
 
     rows: dict[tuple, dict] = {}
     by_leaf: dict[int, list[Edit]] = defaultdict(list)
@@ -180,7 +183,7 @@ def _replacement(e: Edit, value: Any) -> str:
     return f"[{info(e.span.entity_type).prefix} REMOVED]"
 
 
-def _sweep(scan: ScanResult, edits: list[Edit], whole_ids: set[int]) -> list[Edit]:
+def _sweep(scan: ScanResult, edits: list[Edit], whole_ids: set[int], skip) -> list[Edit]:
     """A name protected in one column may also be mentioned in a comment the
     model missed. Replace every other mention of a protected value."""
     values: dict[str, Edit] = {}
@@ -189,7 +192,7 @@ def _sweep(scan: ScanResult, edits: list[Edit], whole_ids: set[int]) -> list[Edi
             v = e.original
             if len(v) >= 5 and info(e.span.entity_type).role in ("direct", "secret"):
                 values.setdefault(v.casefold(), e)
-    texts = [l for l in scan.leaves if isinstance(l.value, str) and id(l) not in whole_ids and len(l.value) >= 5]
+    texts = [l for l in scan.leaves if isinstance(l.value, str) and id(l) not in whole_ids and l.path not in skip and len(l.value) >= 5]
     if not values or not texts:
         return []
     # Bounded alternation, longest first, so 'Ahmad Khalil Nasser' beats 'Ahmad Khalil'

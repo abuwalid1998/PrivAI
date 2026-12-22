@@ -77,7 +77,7 @@ class Settings(BaseSettings):
 
     # Controls
     separation_of_duties: bool | None = None  # default: on for enterprise
-    bulk_detokenize_threshold: int = 10
+    bulk_detokenize_threshold: int | None = None  # default: 10 enterprise, 200 local
     assessment_max_age_hours: int = 24
     max_upload_mb: int = 20
     max_records: int = 20000
@@ -94,6 +94,10 @@ class Settings(BaseSettings):
     @property
     def sod(self) -> bool:
         return self.edition == "enterprise" if self.separation_of_duties is None else self.separation_of_duties
+
+    @property
+    def bulk_threshold(self) -> int:
+        return (10 if self.edition == "enterprise" else 200) if self.bulk_detokenize_threshold is None else self.bulk_detokenize_threshold
 
     @property
     def db_url(self) -> str:

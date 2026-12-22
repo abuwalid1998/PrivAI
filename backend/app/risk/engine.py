@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import math
-from collections import Counter, defaultdict
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -37,31 +37,44 @@ class Environment:
     anomaly: str = ""
 
 
-def linkability(data: Any, quasi_columns: set[str]) -> float:
-    """Share of rows whose combination of quasi-identifiers is unique (k = 1).
+def tables(data: Any) -> list[list[dict]]:
+    """Every list of records in the data, wherever it is nested."""
+    if isinstance(data, list):
+        if data and all(isinstance(r, dict) for r in data):
+            return [data] + [t for r in data for v in r.values() if isinstance(v, (list, dict)) for t in tables(v)]
+        return [t for v in data for t in tables(v)]
+    if isinstance(data, dict):
+        inner = [t for v in data.values() for t in tables(v)]
+        flat = {k: v for k, v in data.items() if not isinstance(v, (dict, list))}
+        return inner + ([[flat]] if flat else [])
+    return []
 
-    Tables only. Small tables score high by nature: in a table of three people
-    a city can single someone out."""
-    rows = data if isinstance(data, list) and data and all(isinstance(r, dict) for r in data) else None
-    if not rows or not quasi_columns:
-        return 0.0
-    cols = sorted({c.split(".")[-1] for c in quasi_columns})
-    combos = Counter(tuple(str(r.get(c, "")) for c in cols) for r in rows)
-    return sum(1 for n in combos.values() if n == 1) / len(rows)
+
+def linkability(found: list[list[dict]], quasi_columns: set[str]) -> float:
+    """Largest share of rows, in any table, whose combination of quasi-identifiers
+    is unique (k = 1). Small tables score high by nature: in a table of three
+    people a city can single someone out."""
+    names, worst = sorted({c.split(".")[-1] for c in quasi_columns}), 0.0
+    for rows in found:
+        cols = [c for c in names if any(c in r for r in rows)]
+        if cols:
+            combos = Counter(tuple(str(r.get(c, "")) for c in cols) for r in rows)
+            worst = max(worst, sum(1 for n in combos.values() if n == 1) / len(rows))
+    return worst
 
 
-def exposure(data: Any, scan: ScanResult, tokens: int = 0, text_level: int = 0, text_confidence: float = 0.0) -> Exposure:
+def exposure(data: Any, scan: ScanResult, tokens: int = 0, text_level: int = 0, text_confidence: float = 0.0,
+             generalized: set[str] = frozenset()) -> Exposure:
     ents: Counter = Counter()
-    quasi: set[str] = set()
+    quasi: set[str] = set(generalized)  # a birth decade still narrows things down
     for leaf, s in scan.entities():
         ents[s.entity_type] += 1
         if info(s.entity_type).role == "quasi" and leaf.whole is s:
             quasi.add(column(leaf.path))
-    records = len(data) if isinstance(data, list) else 1
-    cols = defaultdict(int)
-    for leaf in scan.leaves:
-        cols[column(leaf.path)] += 1
-    return Exposure(ents, tokens, max(records, 1), max(len(cols), 1), linkability(data, quasi), sorted(quasi), text_level, text_confidence)
+    found = tables(data)
+    records = max((len(t) for t in found), default=1)
+    cols = {column(leaf.path) for leaf in scan.leaves}
+    return Exposure(ents, tokens, records, max(len(cols), 1), linkability(found, quasi), sorted(quasi), text_level, text_confidence)
 
 
 def score(x: Exposure, env: Environment) -> tuple[float, list[dict]]:

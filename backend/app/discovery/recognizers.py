@@ -78,6 +78,7 @@ PATTERNS = [
     ("PASSWORD", re.compile(r"(?i)\b(?:password|passcode|pin)\s+is\s+[\"']?([^\s\"',;]{4,})"), 1, .9, lambda v: any(not c.isalpha() for c in v.rstrip("."))),
     ("PASSWORD", re.compile(r"\b[a-z][a-z0-9+]{1,20}://[^\s:/@]{1,80}:([^\s@/]{3,80})@"), 1, .97, None),
     ("EMAIL", re.compile(r"(?<![\w.+-])[\w.+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){1,5}"), 0, .99, None),
+    ("EMAIL", re.compile(r"(?i)(?<![\w.+-])[\w.+-]{1,64} ?[(\[]at[)\]] ?[a-z0-9-]{1,63}(?: ?(?:\.|[(\[]dot[)\]]) ?[a-z0-9-]{1,63}){1,4}"), 0, .9, None),
     ("IBAN", re.compile(r"(?i)(?<![A-Z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?(?![A-Z0-9])"), 0, .99, None),
     ("CREDIT_CARD", re.compile(r"(?<![\d.])[2-6]\d{3}(?:[ -]?\d){9,15}(?!\d)"), 0, .98, luhn),
     ("PHONE", re.compile(r"(?<![\w.])(?:\+|00)[1-9]\d{0,2}(?:[ .-]?\(?\d{1,4}\)?){2,5}(?!\w)"), 0, .93, lambda v: 9 <= _digits(v) <= 16),
@@ -92,7 +93,8 @@ PATTERNS = [
     ("DIAGNOSIS", re.compile(r"(?:التشخيص|تشخيص|يعاني من|تعاني من)\s*:?\s+([^.،,;:\n]{3,60})"), 1, .85, None),
 ]
 _BORN = re.compile(DATE, re.I)
-_NUMBER = re.compile(r"(?<![\w.,-])\d(?:[ -]?\d){5,19}(?![\w]|[.,]\d)")
+# An underscore counts as a boundary, so 'ACCOUNT_12345678' does not pass for a token.
+_NUMBER = re.compile(r"(?<![^\W_])(?<![.,-])\d(?:[ -]?\d){5,19}(?![^\W_]|[.,]\d)")
 _ALNUM_ID = re.compile(r"\b[A-Z]{1,3}\d{6,9}\b")
 
 INJECTION = re.compile(
