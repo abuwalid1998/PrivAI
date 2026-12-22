@@ -1,0 +1,11 @@
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+frontend/dist
+.git
+.venv
+data
+backups
+dist-offline
+deployment/compose
+docs

@@ -1,0 +1,9 @@
+# AI models PrivAI may use. A policy must also list a provider before anyone can choose it.
+# External providers are ignored unless allow_external is true, and every
+# request to one still needs a reviewer's approval.
+allow_external: false
+providers:
+  - { id: builtin, type: builtin, label: Built-in analyst }
+  - { id: ollama, type: ollama, label: Ollama, base_url: "http://ollama:11434", timeout_seconds: 300 }
+  # An internal vLLM, TGI or llama.cpp server:
+  # - { id: vllm, type: openai_compatible, label: Internal LLM, base_url: "http://llm.bank.local:8000", default_model: your-model }

@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+frontend/dist/
+data/
+*.db
+*.log
+.env
+deployment/compose/secrets/
+deployment/compose/certs/
+backups/
+.pytest_cache/
+*.egg-info/
+dist-offline/

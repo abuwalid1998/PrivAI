@@ -1,0 +1,210 @@
+# PrivAI Guard, enterprise edition. Run ./setup.sh once, then: docker compose up -d
+name: privai
+
+x-hardening: &hardening
+  restart: unless-stopped
+  read_only: true
+  tmpfs: ["/tmp:size=256m,mode=1777"]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 300
+  logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+
+x-app-env: &app-env
+  PRIVAI_EDITION: enterprise
+  PRIVAI_DATA_DIR: /data
+  PRIVAI_PUBLIC_URL: https://${PRIVAI_HOST:?run ./setup.sh first}${PRIVAI_PORT_SUFFIX:-}
+  PRIVAI_ALLOWED_HOSTS: ${PRIVAI_HOST},localhost,api
+  PRIVAI_COOKIE_SECURE: "true"
+  PRIVAI_VAULT_MODE: remote
+  PRIVAI_GATEWAY_MODE: remote
+  PRIVAI_JOBS: celery
+  PRIVAI_BOOTSTRAP_TENANT: ${PRIVAI_TENANT:-BANK}
+  PRIVAI_BOOTSTRAP_ADMIN_EMAIL: ${PRIVAI_ADMIN_EMAIL:-}
+  PRIVAI_PASSWORD_LOGIN: ${PRIVAI_PASSWORD_LOGIN:-true}
+  PRIVAI_OIDC_ISSUER: ${PRIVAI_OIDC_ISSUER:-}
+  PRIVAI_OIDC_DISCOVERY_URL: ${PRIVAI_OIDC_DISCOVERY_URL:-}
+  PRIVAI_OIDC_CLIENT_ID: ${PRIVAI_OIDC_CLIENT_ID:-}
+  PRIVAI_OIDC_TENANT: ${PRIVAI_OIDC_TENANT:-${PRIVAI_TENANT:-BANK}}
+  PRIVAI_OIDC_ROLE_CLAIM: ${PRIVAI_OIDC_ROLE_CLAIM:-roles}
+  PRIVAI_OIDC_DEPARTMENT_CLAIM: ${PRIVAI_OIDC_DEPARTMENT_CLAIM:-department}
+  PRIVAI_OIDC_REQUIRED_ACR: ${PRIVAI_OIDC_REQUIRED_ACR:-}
+  PRIVAI_SYSLOG_ADDRESS: ${PRIVAI_SYSLOG_ADDRESS:-}
+  PRIVAI_STORAGE: ${PRIVAI_STORAGE:-filesystem}
+  PRIVAI_S3_ENDPOINT: ${PRIVAI_S3_ENDPOINT:-}
+  PRIVAI_S3_BUCKET: ${PRIVAI_S3_BUCKET:-privai-artifacts}
+
+x-app-secrets: &app-secrets
+  - privai_database_url
+  - privai_redis_url
+  - privai_session_secret
+  - privai_vault_client_secret
+  - privai_gateway_client_secret
+  - privai_oidc_client_secret
+  - privai_s3_access_key
+  - privai_s3_secret_key
+
+services:
+  proxy:
+    <<: *hardening
+    image: ${REGISTRY:-docker.io}/nginxinc/nginx-unprivileged:1.29-alpine
+    depends_on: { api: { condition: service_healthy } }
+    ports: ["${PRIVAI_BIND:-0.0.0.0}:${PRIVAI_PORT:-443}:8443"]
+    volumes: ["./nginx.conf:/etc/nginx/conf.d/default.conf:ro"]
+    secrets: [tls_cert, tls_key]
+    networks: [edge]
+
+  api: &api
+    <<: *hardening
+    image: privai/app:${PRIVAI_VERSION:-1.0.0}
+    build: { context: ../.., dockerfile: deployment/docker/Dockerfile, target: app, args: { REGISTRY: "${REGISTRY:-docker.io}", WITH_OCR: "${WITH_OCR:-1}" } }
+    environment: *app-env
+    secrets: *app-secrets
+    volumes: ["artifacts:/data"]
+    networks: [edge, data, vault, gateway]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      vault: { condition: service_healthy }
+      gateway: { condition: service_healthy }
+    healthcheck: &health
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.build_opener(u.ProxyHandler({})).open('http://localhost:8080/health', timeout=4)"]
+      interval: 15s
+      timeout: 6s
+      retries: 8
+      start_period: 40s
+
+  worker:
+    <<: *api
+    command: ["celery", "-A", "app.workers.celery_app:celery", "worker", "--pool", "threads", "--concurrency", "${PRIVAI_WORKER_THREADS:-4}", "--loglevel", "warning"]
+    healthcheck: { disable: true }
+
+  scheduler:
+    <<: *api
+    command: ["celery", "-A", "app.workers.celery_app:celery", "beat", "--schedule", "/tmp/beat", "--pidfile", "", "--loglevel", "warning"]
+    healthcheck: { disable: true }
+
+  migrate:
+    <<: *hardening
+    image: privai/app:${PRIVAI_VERSION:-1.0.0}
+    restart: "no"
+    command: ["python", "-m", "app.cli", "init-db"]
+    environment: *app-env
+    # The only container that ever holds the database owner's password
+    secrets:
+      - privai_owner_database_url
+      - privai_bootstrap_admin_password
+      - privai_database_url
+      - privai_redis_url
+      - privai_session_secret
+      - privai_vault_client_secret
+      - privai_gateway_client_secret
+    volumes: ["artifacts:/data"]
+    networks: [data]
+    depends_on: { db: { condition: service_healthy } }
+
+  vault:
+    <<: *hardening
+    image: privai/vault:${PRIVAI_VERSION:-1.0.0}
+    build: { context: ../.., dockerfile: deployment/docker/Dockerfile, target: vault, args: { REGISTRY: "${REGISTRY:-docker.io}" } }
+    environment:
+      PRIVAI_VAULT_KMS: ${PRIVAI_KMS:-local}
+      PRIVAI_VAULT_TRANSIT_ADDR: ${PRIVAI_TRANSIT_ADDR:-}
+      PRIVAI_VAULT_TRANSIT_MOUNT: ${PRIVAI_TRANSIT_MOUNT:-transit}
+    secrets: [privai_vault_database_url, privai_vault_client_secret, privai_vault_transit_token]
+    volumes: ["vault-keys:/var/lib/privai-vault"]
+    networks: [vault, vault-data]
+    depends_on: { vault-db: { condition: service_healthy } }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.build_opener(u.ProxyHandler({})).open('http://localhost:8201/health', timeout=4)"]
+
+  # No vault, database or key network here: this service cannot reach original values
+  gateway:
+    <<: *hardening
+    image: privai/app:${PRIVAI_VERSION:-1.0.0}
+    command: ["uvicorn", "app.ai_gateway.server:create_app", "--factory", "--host", "0.0.0.0", "--port", "8202", "--no-access-log", "--no-server-header"]
+    environment: { PRIVAI_PROVIDERS_FILE: /etc/privai/providers.yaml }
+    secrets: [privai_gateway_client_secret]
+    volumes: ["./providers.yaml:/etc/privai/providers.yaml:ro"]
+    networks: [gateway, models]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.build_opener(u.ProxyHandler({})).open('http://localhost:8202/health', timeout=4)"]
+
+  db: &pg
+    restart: unless-stopped
+    image: ${REGISTRY:-docker.io}/library/postgres:17-alpine
+    security_opt: ["no-new-privileges:true"]
+    shm_size: 256m
+    environment: { POSTGRES_PASSWORD_FILE: /run/secrets/db_admin, POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --data-checksums" }
+    secrets: [db_admin, db_owner, db_app]
+    volumes: ["db:/var/lib/postgresql/data", "./init-app-db.sh:/docker-entrypoint-initdb.d/init.sh:ro"]
+    networks: [data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"], interval: 5s, timeout: 3s, retries: 20 }
+
+  vault-db:
+    <<: *pg
+    secrets: [db_admin, db_vault]
+    volumes: ["vault-db:/var/lib/postgresql/data", "./init-vault-db.sh:/docker-entrypoint-initdb.d/init.sh:ro"]
+    networks: [vault-data]
+
+  redis:
+    <<: *hardening
+    image: ${REGISTRY:-docker.io}/library/redis:7-alpine
+    user: "999:1000"
+    entrypoint: ["sh", "-c", "printf 'requirepass %s\\nsave \"\"\\nappendonly no\\nmaxmemory 256mb\\nmaxmemory-policy noeviction\\n' \"$$(cat /run/secrets/redis_password)\" | exec redis-server -"]
+    secrets: [redis_password]
+    networks: [data]
+    healthcheck: { test: ["CMD-SHELL", "REDISCLI_AUTH=$$(cat /run/secrets/redis_password) redis-cli ping | grep -q PONG"], interval: 5s, timeout: 3s, retries: 20 }
+
+  # docker compose --profile ollama up -d
+  ollama:
+    profiles: [ollama]
+    restart: unless-stopped
+    image: ${REGISTRY:-docker.io}/ollama/ollama:${OLLAMA_VERSION:-latest}
+    security_opt: ["no-new-privileges:true"]
+    environment: { OLLAMA_KEEP_ALIVE: 30m }
+    volumes: ["models:/root/.ollama"]
+    networks: [models]
+
+  # docker compose --profile monitoring up -d
+  prometheus:
+    <<: *hardening
+    profiles: [monitoring]
+    image: ${REGISTRY:-docker.io}/prom/prometheus:v3.5.0
+    volumes: ["../monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro", "../monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro", "metrics:/prometheus"]
+    ports: ["127.0.0.1:9090:9090"]
+    networks: [edge]
+
+networks:
+  edge: {}
+  # No way out: AI traffic stays on this server. See compose.lan-ai.yaml
+  models: { internal: true }
+  data: { internal: true }
+  vault: { internal: true }
+  vault-data: { internal: true }
+  gateway: { internal: true }
+
+volumes: { artifacts: {}, vault-keys: {}, db: {}, vault-db: {}, models: {}, metrics: {} }
+
+secrets:
+  tls_cert: { file: ./certs/server.crt }
+  tls_key: { file: ./certs/server.key }
+  db_admin: { file: ./secrets/db_admin }
+  db_owner: { file: ./secrets/db_owner }
+  db_app: { file: ./secrets/db_app }
+  db_vault: { file: ./secrets/db_vault }
+  redis_password: { file: ./secrets/redis_password }
+  privai_database_url: { file: ./secrets/privai_database_url }
+  privai_owner_database_url: { file: ./secrets/privai_owner_database_url }
+  privai_vault_database_url: { file: ./secrets/privai_vault_database_url }
+  privai_redis_url: { file: ./secrets/privai_redis_url }
+  privai_session_secret: { file: ./secrets/privai_session_secret }
+  privai_vault_client_secret: { file: ./secrets/privai_vault_client_secret }
+  privai_gateway_client_secret: { file: ./secrets/privai_gateway_client_secret }
+  privai_bootstrap_admin_password: { file: ./secrets/privai_bootstrap_admin_password }
+  privai_oidc_client_secret: { file: ./secrets/privai_oidc_client_secret }
+  privai_vault_transit_token: { file: ./secrets/privai_vault_transit_token }
+  privai_s3_access_key: { file: ./secrets/privai_s3_access_key }
+  privai_s3_secret_key: { file: ./secrets/privai_s3_secret_key }

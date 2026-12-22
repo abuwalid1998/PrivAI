@@ -1,0 +1,7 @@
+# External key management: gives the vault, and only the vault, a route to your KMS.
+#   docker compose -f compose.yaml -f compose.kms.yaml up -d
+services:
+  vault:
+    networks: [vault, vault-data, kms]
+networks:
+  kms: {}
