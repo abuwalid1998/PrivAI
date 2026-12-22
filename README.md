@@ -1,6 +1,6 @@
 # PrivAI Guard
 
-PrivAI Guard lets an institution use AI on sensitive data without showing the AI who the data is about. It finds names, account numbers and other identifiers, replaces them with tokens, scores the remaining risk, and only then lets a model write. An authorised person can put the real values back into the finished report.
+PrivAI Guard lets an institution use AI on sensitive data without showing the AI who the data is about. It finds names, account numbers and other identifiers, replaces them with tokens, scores the remaining risk, and only then lets a model write. An authorised person can put the real values back into the finished report. [How it works](docs/how-it-works.md) follows one file through the system.
 
 ```
 Ahmad Khalil, 123456789, 4500      →   PERSON_7K2M9QXA, ACCOUNT_4F8TRW2N, 4500   →   AI writes the report
@@ -82,4 +82,4 @@ python3 privai.py --check
 - **Small language models make mistakes.** Check the figures in AI-written reports.
 - The code has not had an independent security review. Get one before using it with real customer data.
 
-More: [architecture](docs/architecture.md), [security](docs/security.md), [deployment](docs/deployment.md), [API](docs/api.md)
+More: [how it works](docs/how-it-works.md), [architecture](docs/architecture.md), [security](docs/security.md), [deployment](docs/deployment.md), [API](docs/api.md)

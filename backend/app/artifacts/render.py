@@ -52,7 +52,7 @@ def _safe_cell(v: Any) -> Any:
     """A cell that starts with = + - @ would run as a formula when opened."""
     if isinstance(v, (dict, list)):
         v = json.dumps(v, ensure_ascii=False)
-    return "'" + v if isinstance(v, str) and v[:1] in "=+-@\t\r" and not re.fullmatch(r"-?[\d.,]+", v) else v
+    return "'" + v if isinstance(v, str) and v.startswith(tuple("=+-@\t\r")) and not re.fullmatch(r"-?[\d.,]+", v) else v
 
 
 def render(fmt: str, md: str, data: Any, meta: dict) -> bytes:

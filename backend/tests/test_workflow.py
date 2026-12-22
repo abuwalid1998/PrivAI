@@ -248,3 +248,10 @@ def test_anomalous_volume_goes_to_review(fresh):
 def test_a_date_inside_text_is_generalised(bank):
     d = bank.analyst.protect([{"customer_name": "Ahmad Khalil", "note": "Large deposit on 2026-03-12."}])
     assert d["transformed_data"][0]["note"] == "Large deposit on 2026-03."
+
+
+def test_exported_cells_are_safe_and_empty_ones_stay_empty():
+    from app.artifacts.render import _safe_cell
+    assert _safe_cell("") == ""
+    assert _safe_cell("Jordan") == "Jordan" and _safe_cell("-4,500.10") == "-4,500.10"
+    assert _safe_cell("=HYPERLINK(1)") == "'=HYPERLINK(1)" and _safe_cell("@SUM(1)") == "'@SUM(1)"
