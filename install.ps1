@@ -77,9 +77,22 @@ function Get-Uv($Tools) {
     return (Join-Path (Join-Path $Tools "uv") "uv.exe")
 }
 
+function Find-Python {   # an installed 64-bit Python 3.11 to 3.13 that can create virtual environments
+    $ErrorActionPreference = "Continue"   # Windows PowerShell treats error output of a program as a failure
+    $ask = "import sys, venv, ensurepip; print(sys.executable if (3, 11) <= sys.version_info[:2] <= (3, 13) and sys.maxsize > 2**32 else '')"
+    foreach ($c in @("py", "-3.12"), @("py", "-3.13"), @("py", "-3.11"), @("python"), @("python3")) {
+        if (-not (Test-Tool $c[0])) { continue }
+        $options = @($c | Select-Object -Skip 1)
+        try { $found = & $c[0] @options -c $ask 2>$null | Select-Object -Last 1 } catch { continue }
+        if ($LASTEXITCODE -eq 0 -and $found) { return $found }
+    }
+}
+
 function Get-Python($Root) {
     $venv = Join-Path $Root ".venv\Scripts\python.exe"
     if (Test-Path $venv) { return $venv }
+    $found = Find-Python
+    if ($found) { return $found }
     Say "Getting a private copy of Python 3.12 (an existing Python stays as it is)"
     $tools = Join-Path $Root ".tools"
     $uv = Get-Uv $tools
