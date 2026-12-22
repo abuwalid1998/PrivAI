@@ -23,8 +23,7 @@ export function GettingStarted({ latest }: { latest?: string }) {
   const steps = data?.steps ?? [], done = steps.filter(s => s.done).length, open = !hidden && steps.length > 0 && done < steps.length
   return <AnimatePresence>{open && <motion.section className="card" aria-labelledby="gs" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: .97 }} transition={spring}>
     <div className="row" style={{ marginBottom: '.625rem', flexWrap: 'nowrap' }}>
-      <svg className="ring" width="44" height="44" viewBox="0 0 44 44" aria-hidden><circle cx="22" cy="22" r="18" fill="none" stroke="var(--well-2)" strokeWidth="5" /><motion.circle cx="22" cy="22" r="18" fill="none" stroke="var(--accent-fill)" strokeWidth="5" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: done / steps.length }} transition={{ ...spring, duration: .9, delay: .2 }} opacity={done ? 1 : 0} /></svg>
-      <div className="grow"><h2 id="gs">Getting started</h2><span className="soft small">{done} of {steps.length} done</span></div>
+      <h2 id="gs" className="grow">Getting started</h2><span className="soft">{done} of {steps.length} done</span>
       <Button look="bare" size="tiny" onClick={() => { remember.set('steps-hidden:' + me.id, '1'); setHidden(true) }}>Hide</Button></div>
     {steps.map(s => { const [title, why, to] = STEPS[s.id], inner = <><span className={`tick ${s.done ? 'on' : ''}`}><Icon name="check" size={15} width={3} /></span><span className="grow"><b>{title}</b>{s.done ? <span className="hide"> (done)</span> : <><br /><span className="soft small">{why}</span></>}</span></>
       const href = s.done ? '' : to === 'task' ? latest && `/tasks/${latest}` : to === pathname ? '' : to

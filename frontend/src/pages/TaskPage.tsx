@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api, ApiError, count, useApi, when, words, type Artifact, type Dim, type Job, type Task } from '../api'
@@ -12,10 +12,10 @@ const active = (j: Job) => j.status === 'QUEUED' || j.status === 'RUNNING'
 
 export default function TaskPage() {
   const { id } = useParams()
-  const { can, me } = useApp()
+  const { can, me } = useApp(), still = useReducedMotion()
   const { data: t, error, reload } = useApi<Task>(`/tasks/${id}`)
   const [picked, setView] = useState(''), [busy, setBusy] = useState(false), [fail, setFail] = useState('')
-  const seen = useRef(false) // the sealing plays once, not on every visit to the tab
+  const seen = useRef(false) // the sheet comes off once, not on every visit to the tab
   const running = !!t?.jobs.some(active)
   useEffect(() => { if (running) { const h = setInterval(reload, 1500); return () => clearInterval(h) } }, [running, reload])
   useEffect(() => { setView(''); setFail(''); seen.current = false }, [id])
@@ -30,15 +30,16 @@ export default function TaskPage() {
   const found = t.findings.reduce((n, f) => n + f.count, 0)
   return <Page title={words(t.purpose)} back={['/', 'Reports']} help="result" lead={`${t.source}, ${count(t.records, 'record')}, ${when(t.created_at)}, policy version ${t.policy_version}`} action={<Status value={t.status} />}>
     <div className="stack" style={{ gap: '1.25rem' }}>
-      <Card title={blocked ? 'This data cannot be used' : t.status === 'REVIEW' ? 'A reviewer has to approve this first' : t.status === 'REJECTED' ? 'A reviewer rejected this' : drop != null && drop > 0 ? `Risk is ${Math.round(drop)}% lower` : 'Protected'}>
+      <Card className={t.status === 'REVIEW' ? 'hold' : ''} title={blocked ? 'This data cannot be used' : t.status === 'REVIEW' ? 'A reviewer has to approve this first' : t.status === 'REJECTED' ? 'A reviewer rejected this' : drop != null && drop > 0 ? `Risk is ${Math.round(drop)}% lower` : 'Protected'}>
         <div className="stack"><Risk key={t.id} before={t.original_score} after={t.residual_score} blocked={blocked} />
           {(blocked || t.status !== 'APPROVED') && <Notice tone={blocked || t.status === 'REJECTED' ? 'bad' : 'warn'}><ul>{t.reasons.map(r => <li key={r.reason}>{r.reason}</li>)}</ul></Notice>}
           <Scoring t={t} blocked={blocked} /></div></Card>
       {t.stale && <Notice>{t.stale}</Notice>}{fail && <Notice tone="bad">{fail}</Notice>}
-      <div style={{ overflowX: 'auto', textAlign: 'center' }}><Segmented label="Show" value={view} onChange={setView} options={[...(t.preview != null ? [['sees', 'What the AI sees'] as const] : []), ['found', 'What was found'], ...(t.status === 'APPROVED' ? [['report', 'Report'] as const] : [])]} /></div>
+      <div className="switcher"><Segmented label="Show" value={view} onChange={setView} options={[...(t.preview != null ? [['sees', 'What the AI sees'] as const] : []), ['found', 'What was found'], ...(t.status === 'APPROVED' ? [['report', 'Report'] as const] : [])]} /></div>
       <motion.div key={view} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
-        {view === 'sees' && <Card title="What the AI sees" note={t.token_count > 0 ? `${count(t.token_count, 'value')} replaced by a token. A person keeps the same token throughout this task.` : 'Nothing had to be replaced.'}>
-          <div className={seen.current ? '' : 'sealing'} onAnimationEnd={() => { setTimeout(() => { seen.current = true }, 1500) }}><Preview data={t.preview} total={t.records} /></div>
+        {view === 'sees' && <Card className="ai" title="What the AI sees" note={t.token_count > 0 ? `${count(t.token_count, 'value')} replaced by a token. A person keeps the same token throughout this task.` : 'Nothing had to be replaced.'}>
+          {!seen.current && !still && <motion.div className="cover" aria-hidden initial={{ x: '0%' }} animate={{ x: '-116%' }} transition={{ type: 'spring', bounce: 0, duration: 1.5, delay: .55 }} onAnimationComplete={() => { seen.current = true }}><i /></motion.div>}
+          <Preview data={t.preview} total={t.records} />
           {t.instructions && <p style={{ marginTop: '1rem' }} dir="auto"><b>Your request:</b> <WithTokens text={t.instructions} /></p>}</Card>}
         {view === 'found' && <Card title="What was found" note={found ? `${count(found, 'sensitive value')}. Examples are partly hidden.` : undefined}>
           {!found ? <Empty icon="scan">No sensitive data was found.</Empty> : <DataTable label="What was found" head={['Where', 'What', 'Sensitivity', 'Found', 'Example', 'Result']} rows={t.findings.map(f => {
@@ -73,7 +74,7 @@ function JobView({ job, task, open, reload, again, busy }: { job: Job; task: Tas
   const [show, setShow] = useState(open), [exporting, setExporting] = useState(false)
   useEffect(() => setShow(open), [open])
   const { data: full, error } = useApi(show && ready ? `/artifacts/${main!.id}` : null)
-  return <Card>
+  return <Card className={ready && show ? 'ai' : ''}>
     <div className="row" style={{ justifyContent: 'space-between' }}><div className="row"><Status value={main && !ready ? main.release : job.status} /><span className="soft small">{when(job.created_at)}{job.latency_ms != null && `, ${job.model}, ${job.latency_ms < 1000 ? 'under a second' : `${Math.round(job.latency_ms / 1000)} seconds`}`}</span></div>
       <div className="row">{active(job) && <Button size="tiny" onClick={() => api(`/ai/jobs/${job.id}/cancel`, { method: 'POST' }).then(reload, reload)}>Stop</Button>}
         {ready && !open && <Button size="tiny" onClick={() => setShow(!show)} aria-expanded={show}>{show ? 'Hide' : 'Show'}</Button>}

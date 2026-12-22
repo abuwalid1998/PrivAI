@@ -17,7 +17,7 @@ const PATHS = {
   admin: 'M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 19.5c0-3 2.5-5 6-5s6 2 6 5M15.5 5a3.2 3.2 0 0 1 0 6.2M17.5 14.8c2.2.6 3.5 2.3 3.5 4.7',
   guide: 'M12 6.5C10 5 7.5 4.5 4 4.8v13.4c3.5-.3 6 .2 8 1.8 2-1.6 4.5-2.1 8-1.8V4.8c-3.5-.3-6 .2-8 1.7zM12 6.5V20',
   upload: 'M12 15.5V4.5M7.5 9L12 4.5 16.5 9M4.5 15v3.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V15', download: 'M12 4.5v11M7.5 11l4.5 4.5 4.5-4.5M4.5 19.5h15',
-  chevron: 'M9.5 6l6 6-6 6', back: 'M14.5 6l-6 6 6 6', close: 'M6.5 6.5l11 11M17.5 6.5l-11 11', check: 'M5.5 12.5l4.3 4.3 8.7-9.6', plus: 'M12 5.5v13M5.5 12h13', more: 'M5.5 12h.01M12 12h.01M18.5 12h.01', help: 'M9 9.3a3 3 0 1 1 4.3 2.7c-.9.5-1.3 1-1.3 2M12 17.2v.01',
+  account: 'M12 11.5a3.75 3.75 0 1 0 0-7.5 3.75 3.75 0 0 0 0 7.5zM5 20c.4-3.3 3.2-5.3 7-5.3s6.6 2 7 5.3', chevron: 'M9.5 6l6 6-6 6', back: 'M14.5 6l-6 6 6 6', close: 'M6.5 6.5l11 11M17.5 6.5l-11 11', check: 'M5.5 12.5l4.3 4.3 8.7-9.6', plus: 'M12 5.5v13M5.5 12h13', more: 'M5.5 12h.01M12 12h.01M18.5 12h.01', help: 'M9 9.3a3 3 0 1 1 4.3 2.7c-.9.5-1.3 1-1.3 2M12 17.2v.01',
   lock: 'M7 10.5h10a1.5 1.5 0 0 1 1.5 1.5v6.5A1.5 1.5 0 0 1 17 20H7a1.5 1.5 0 0 1-1.5-1.5V12A1.5 1.5 0 0 1 7 10.5zM8 10.5V8a4 4 0 0 1 8 0v2.5', file: 'M7 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5zM13.5 3.5V8H18',
   search: 'M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM16 16l4 4', pen: 'M4.5 19.5l1-4L16 5l3 3L8.5 18.5zM14 7l3 3', out: 'M10 4.5H6A1.5 1.5 0 0 0 4.5 6v12A1.5 1.5 0 0 0 6 19.5h4M14.5 8l4 4-4 4M18.5 12H9.5', drag: 'M9 8l-4 4 4 4M15 8l4 4-4 4',
   cpu: 'M7.5 6h9A1.5 1.5 0 0 1 18 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 16.5v-9A1.5 1.5 0 0 1 7.5 6zM10 10h4v4h-4zM9.5 6V3.5M14.5 6V3.5M9.5 20.5V18M14.5 20.5V18M6 9.5H3.5M6 14.5H3.5M20.5 9.5H18M20.5 14.5H18', scan: 'M4.5 8.5V6A1.5 1.5 0 0 1 6 4.5h2.5M15.5 4.5H18A1.5 1.5 0 0 1 19.5 6v2.5M19.5 15.5V18a1.5 1.5 0 0 1-1.5 1.5h-2.5M8.5 19.5H6A1.5 1.5 0 0 1 4.5 18v-2.5M8 12h8',
@@ -56,13 +56,13 @@ export const Switch = ({ checked, onChange, children }: { checked: boolean; onCh
 export function Segmented({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: readonly Option[] }) {
   const id = useId()
   return <div className="seg" role="radiogroup" aria-label={label}>{options.map(([v, l]) => <label key={v}>
-    {v === value && <motion.span layoutId={id} className="thumb" transition={spring} style={{ borderRadius: 99 }} />}
+    {v === value && <motion.span layoutId={id} className="thumb" transition={spring} style={{ borderRadius: 5 }} />}
     <span>{l}</span><input type="radio" name={id} checked={v === value} onChange={() => onChange(v)} /></label>)}</div>
 }
 
-const TONE = { info: ['var(--token)', 'M8 7.5V12M8 4.5v.01', '#fff'], good: ['var(--good)', 'M4.5 8.3l2.5 2.5 4.5-5', '#fff'], warn: ['var(--warn)', 'M8 4v5M8 11.8v.01', '#1b1c1f'], bad: ['var(--bad)', 'M5.2 5.2l5.6 5.6M10.8 5.2l-5.6 5.6', '#fff'], idle: ['#8b8f99', 'M5 8h6', '#fff'] } as const
+const TONE = { info: ['var(--ink)', 'M8 7.5V12M8 4.5v.01', '#fff'], good: ['var(--good)', 'M4.5 8.3l2.5 2.5 4.5-5', '#fff'], warn: ['var(--warn)', 'M8 4v5M8 11.8v.01', '#1b1c1f'], bad: ['var(--bad)', 'M5.2 5.2l5.6 5.6M10.8 5.2l-5.6 5.6', '#fff'], idle: ['#8b8f99', 'M5 8h6', '#fff'] } as const
 export type Tone = keyof typeof TONE
-export const Mark = ({ tone, size = 19 }: { tone: Tone; size?: number }) => <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden><circle cx="8" cy="8" r="8" fill={TONE[tone][0]} /><path d={TONE[tone][1]} stroke={tone === 'info' ? 'var(--card)' : TONE[tone][2]} strokeWidth="1.9" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+export const Mark = ({ tone, size = 19 }: { tone: Tone; size?: number }) => <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden><circle cx="8" cy="8" r="8" fill={TONE[tone][0]} /><path d={TONE[tone][1]} stroke={tone === 'info' ? 'var(--sheet)' : TONE[tone][2]} strokeWidth="1.9" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
 export function Notice({ tone = 'info', children, action, onClose }: { tone?: Exclude<Tone, 'idle'>; children: ReactNode; action?: ReactNode; onClose?: () => void }) {
   return <motion.div className={`notice ${tone}`} role={tone === 'bad' ? 'alert' : 'status'} initial={{ opacity: 0, scale: .97 }} animate={{ opacity: 1, scale: 1 }} transition={spring}><Mark tone={tone} /><div className="grow">{children}</div>{action}
     {onClose && <Button look="bare" size="tiny" onClick={onClose}>Dismiss</Button>}</motion.div>
@@ -80,7 +80,7 @@ export function Loading({ error, retry, rows = 4 }: { error?: string; retry?: ()
   if (error) return <Notice tone="bad" action={retry && <Button size="tiny" onClick={retry}>Try again</Button>}>{error}</Notice>
   return <div role="status" aria-label="Loading" style={{ display: 'grid', gap: '.875rem', padding: '.25rem 0' }}>{Array.from({ length: rows }, (_, i) => <div key={i} className="bone" style={{ height: '1.125rem', width: `${[92, 74, 84, 58, 80, 66][i % 6]}%` }} />)}</div>
 }
-export const Empty = ({ icon, children, action }: { icon: IconName; children: ReactNode; action?: ReactNode }) => <div className="empty"><span className="glyph" style={{ width: '3.25rem', height: '3.25rem', borderRadius: '1.125rem' }}><Icon name={icon} size={26} /></span><p>{children}</p>{action}</div>
+export const Empty = ({ icon, children, action }: { icon: IconName; children: ReactNode; action?: ReactNode }) => <div className="empty"><span className="glyph" style={{ width: '3.25rem', height: '3.25rem' }}><Icon name={icon} size={28} /></span><p>{children}</p>{action}</div>
 export function Card({ title, note, children, className = '' }: { title?: ReactNode; note?: ReactNode; children?: ReactNode; className?: string }) {
   return <section className={`card ${className}`}>{title && <h2>{title}</h2>}{note && <p className="note">{note}</p>}{children}</section>
 }

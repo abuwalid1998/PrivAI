@@ -20,12 +20,12 @@ export default function Approvals() {
   }
   return <Page title="Approvals" help="approvals" lead={can('approve') ? 'Requests that need a person to decide.' : 'Your requests and what was decided.'} action={<Segmented label="Show" value={show} onChange={setShow} options={[['PENDING', 'Waiting'], ['ALL', 'All']]} />}>
     {!data ? <Card><Loading error={error} retry={reload} /></Card> : !data.length ? <Card><Empty icon="approvals">{show === 'ALL' ? 'No requests yet.' : 'Nothing is waiting for a decision.'}</Empty></Card> :
-      <div className="stack"><AnimatePresence mode="popLayout" initial={false}>{data.map(a => <motion.div key={a.id} layout exit={{ opacity: 0, scale: .96 }} transition={spring}><Card>
+      <div className="stack"><AnimatePresence mode="popLayout" initial={false}>{data.map(a => <motion.div key={a.id} layout exit={{ opacity: 0, scale: .96 }} transition={spring}><Card className={a.status === 'PENDING' ? 'hold' : ''}>
         <div className="row" style={{ justifyContent: 'space-between', marginBottom: '.375rem' }}><h2>{KIND[a.kind]}</h2>{a.status !== 'PENDING' && <Status value={a.status} />}</div>
         <p>{a.summary.replace(/[A-Z]+(_[A-Z]+)+/g, (code: string) => code.replace(/_/g, ' ').toLowerCase())}</p><p className="soft small">{a.requested_by}{a.department && `, ${a.department}`}, {when(a.created_at)}{a.details.residual_score != null && `, remaining risk ${a.details.residual_score}`}</p>
         {a.details.reasons && <ul style={{ paddingInlineStart: '1.125rem', marginTop: '.75rem' }}>{a.details.reasons.map((r: string) => <li key={r}>{r}</li>)}</ul>}
         {a.status !== 'PENDING' && a.note && <p style={{ marginTop: '.5rem' }}><b>Note:</b> {a.note}</p>}
-        {text[a.id] && <div style={{ margin: '1rem 0', padding: '1.125rem', borderRadius: '1rem', background: 'var(--well)' }}><Markdown md={text[a.id]} /></div>}
+        {text[a.id] && <div className="copy" style={{ margin: '1rem 0' }}><Markdown md={text[a.id]} /></div>}
         <div className="row" style={{ marginTop: '1rem' }}>
           {a.status === 'PENDING' && can('approve') && <><Button look="main-act" onClick={() => ask(a, true)}>Approve</Button><Button look="risky" onClick={() => ask(a, false)}>Reject</Button></>}
           {a.kind !== 'artifact' && can('task.read') && <Button look="bare" to={`/tasks/${a.target_id}`}>Open task</Button>}

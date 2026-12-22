@@ -5,6 +5,7 @@ import { api, count, useApi, when, words, type Provider, type Task } from '../ap
 import { Page, useApp } from '../App'
 import { Button, Card, Empty, Icon, Loading, Notice, Reveal, Rows, Segmented, SelectField, spring, Status, TextField } from '../components/kit'
 import { GettingStarted } from '../components/GettingStarted'
+import { woven } from '../components/weave'
 import { sampleFile } from '../sample'
 
 export default function Tasks() {
@@ -50,9 +51,9 @@ function Composer() {
     {busy ? <Scan /> : <>
       {kind === 'file' && <div className={`drop ${over ? 'over' : ''}`} onDragOver={e => { e.preventDefault(); setOver(true) }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) }} onDrop={e => { e.preventDefault(); setOver(false); setFile(e.dataTransfer.files[0] ?? null) }}>
         <input ref={input} type="file" hidden data-testid="file" accept=".json,.csv,.xlsx,.pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.tif,.tiff" onChange={e => { setFile(e.target.files?.[0] ?? null); e.target.value = '' }} />
-        <motion.span key={file ? 'f' : 'n'} initial={{ scale: .8, opacity: 0 }} animate={{ scale: 1, opacity: 1, y: over ? -6 : 0 }} transition={spring} style={{ color: 'var(--accent)' }}><Icon name={file ? 'file' : 'upload'} size={42} width={1.4} /></motion.span>
-        <div><b style={{ fontSize: '1.0625rem', overflowWrap: 'anywhere' }}>{file ? file.name : over ? 'Let go to add it' : TOUCH ? 'Add a file' : 'Drop a file here'}</b><br /><span className="soft small">Excel, CSV, JSON, Word, PDF, text or a scan. PrivAI does not keep the original.</span></div>
-        <div className="row" style={{ justifyContent: 'center' }}><Button id="data" look={file ? '' : 'main-act'} onClick={() => input.current?.click()}>{file ? 'Choose another' : 'Choose a file'}</Button>{!file && <Button look="bare" onClick={() => setFile(sampleFile())}>Use sample customers</Button>}</div>
+        <motion.span key={file ? 'f' : 'n'} initial={{ scale: .8, opacity: 0 }} animate={{ scale: 1, opacity: 1, y: over ? -6 : 0 }} transition={spring} style={{ color: 'var(--ink)' }}><Icon name={file ? 'file' : 'upload'} size={46} width={1.4} /></motion.span>
+        <div><b className="print">{file ? file.name : over ? 'Let go to add it' : TOUCH ? 'Add a file' : 'Drop a file here'}</b><br /><span className="soft small">Excel, CSV, JSON, Word, PDF, text or a scan. PrivAI does not keep the original.</span></div>
+        <div className="row"><Button id="data" look={file ? '' : 'main-act'} onClick={() => input.current?.click()}>{file ? 'Choose another' : 'Choose a file'}</Button>{!file && <Button look="bare" onClick={() => setFile(sampleFile())}>Use sample customers</Button>}</div>
       </div>}
       {kind === 'text' && <TextField id="data" label="Text to protect" area rows={7} value={text} onChange={setText} dir="auto" />}
       {kind === 'source' && <SelectField label="Data source" value={source} onChange={setSource} options={[['', 'Choose one', true], ...sources!.map(s => [s.id, s.name] as const)]} />}
@@ -67,5 +68,6 @@ function Composer() {
 }
 
 const TOUCH = matchMedia('(hover: none)').matches
-const LINES = [[22, 0, 34, 12], [0, 28, 18, 26], [30, 0, 0, 20], [14, 36, 0, 24]]
-const Scan = () => <motion.div role="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="stack"><div className="scan" aria-hidden>{LINES.map((l, r) => <div key={r}>{l.map((w, c) => <i key={c} className={c === r % 2 || (r === 2 && c === 3) ? 'hot' : ''} style={{ width: `${w || 25}%`, '--i': r + c } as any} />)}</div>)}</div><p style={{ textAlign: 'center' }}>Looking for names, numbers and addresses</p></motion.div>
+const LINES = [['Ahmad', 34, 12], [28, 'Sara', 26], ['Omar', 20, 30], [14, 36, 'Rania']] as const
+/** Names in the data are printed over, again and again, until the server answers. */
+const Scan = () => <motion.div role="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="stack"><div className="scan" aria-hidden>{LINES.map((l, r) => <div key={r}>{l.map((w, c) => typeof w === 'string' ? <i key={c} className="hot" style={{ '--i': r } as any}><i style={woven(w)} /></i> : <i key={c} style={{ width: `${w}%` }} />)}</div>)}</div><p>Looking for names, numbers and addresses</p></motion.div>

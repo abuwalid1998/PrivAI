@@ -35,7 +35,7 @@ If the detection model, the vault, storage or the queue is down, the task stops 
 |---|---|
 | `backend/app` | The API and all modules above |
 | `backend/tests` | Tests, including the ten critical cases of the specification |
-| `frontend` | React and TypeScript. Its own components, with Motion for the animations |
+| `frontend` | React and TypeScript. Its own components and styles, with Motion for the animations. The look is a carbon form: white is the original, pink is what the AI sees, yellow waits for a reviewer. `src/components/weave.ts` draws the pattern of each token |
 | `ml` | Classifier training, evaluation and the registry of approved models |
 | `deployment` | Docker images, Compose, monitoring |
 

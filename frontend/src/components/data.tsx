@@ -2,17 +2,18 @@ import { motion } from 'motion/react'
 import { useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Count, spring } from './kit'
+import { woven } from './weave'
 
 const MARKS = /\b[A-Z][A-Z_]{1,30}_[0-9A-HJKMNP-TV-Z]{8,16}\b|\[[A-Z]+ REMOVED\]/g
 
-/** The mark left where a real value used to be. */
-export const Token = ({ children, i = 0 }: { children: string; i?: number }) => <span className="token" style={{ '--i': i } as any}>{children}</span>
+/** The mark left where a real value used to be: its own pattern, and the code the AI reads. */
+export const Token = ({ children }: { children: string }) => <span className="token"><i aria-hidden style={woven(children)} />{children}</span>
 
-export function WithTokens({ text, start = 0 }: { text: string; start?: number }) {
+export function WithTokens({ text }: { text: string }) {
   const out: ReactNode[] = []
-  let last = 0, n = start
+  let last = 0
   for (const m of text.matchAll(MARKS)) {
-    out.push(text.slice(last, m.index), m[0].startsWith('[') ? <span key={m.index} className="removed" style={{ '--i': Math.min(n++, 24) } as any}>Removed</span> : <Token key={m.index} i={Math.min(n++, 24)}>{m[0]}</Token>)
+    out.push(text.slice(last, m.index), m[0].startsWith('[') ? <span key={m.index} className="removed">Removed</span> : <Token key={m.index}>{m[0]}</Token>)
     last = m.index + m[0].length
   }
   return <>{out}{text.slice(last)}</>
@@ -23,7 +24,7 @@ export function DataTable({ head, rows, label }: { head: ReactNode[]; rows: Reac
   const right = head.map((_, j) => rows.length > 0 && rows.every(r => numeric(r[j]) || r[j] === '' || r[j] === '-'))
   return <div className="scroll" tabIndex={0} role="region" aria-label={label ?? 'Table'}><table className="data">
     <thead><tr>{head.map((h, j) => <th key={j} dir="auto" className={right[j] ? 'num' : ''}>{h}</th>)}</tr></thead>
-    <tbody>{rows.map((r, i) => <tr key={i}>{head.map((_, j) => <td key={j} dir="auto" className={right[j] ? 'num' : ''}>{typeof r[j] === 'string' ? <WithTokens text={r[j] as string} start={i + j} /> : typeof r[j] === 'number' ? (r[j] as number).toLocaleString() : r[j]}</td>)}</tr>)}</tbody>
+    <tbody>{rows.map((r, i) => <tr key={i}>{head.map((_, j) => <td key={j} dir="auto" className={right[j] ? 'num' : ''}>{typeof r[j] === 'string' ? <WithTokens text={r[j] as string} /> : typeof r[j] === 'number' ? (r[j] as number).toLocaleString() : r[j]}</td>)}</tr>)}</tbody>
   </table></div>
 }
 
@@ -31,10 +32,10 @@ const colour = (n: number) => n < 40 ? 'var(--good)' : n < 60 ? 'var(--warn)' : 
 /** The striped part is the risk that protection took away. */
 export function Risk({ before, after, blocked }: { before: number; after: number; blocked?: boolean }) {
   const now = blocked ? before : after
-  return <div className="stack" style={{ gap: '1.125rem' }}>
-    <div className="row" style={{ gap: '2rem', alignItems: 'flex-end' }}>
+  return <div className="risk">
+    <div className="row">
       {blocked ? <div><div className="soft">Risk</div><div className="score"><Count to={before} /></div></div> : <>
-        <div><div className="soft">Risk before</div><div className="score" style={{ color: 'var(--soft)', fontWeight: 600 }}>{before.toLocaleString()}</div></div>
+        <div><div className="soft">Risk before</div><div className="score" style={{ color: 'var(--soft)' }}>{before.toLocaleString()}</div></div>
         <div><div className="soft">Risk after protection</div><div className="score"><Count from={before} to={after} /></div></div></>}
     </div>
     <div><div className="meter" role="img" aria-label={blocked ? `Risk ${before} out of 100` : `Risk fell from ${before} to ${after} out of 100`}>

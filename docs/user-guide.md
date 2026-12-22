@@ -8,7 +8,7 @@ PrivAI reads your data, finds names, account numbers and other identifiers, and 
 
 <!-- lens -->
 
-A **token** such as PERSON_7K2M9QXA stands for one real person. The same person keeps the same token throughout a task, so the AI can tell customers apart without knowing who they are.
+A **token** such as PERSON_7K2M9QXA stands for one real person. The same person keeps the same token throughout a task, so the AI can tell customers apart without knowing who they are. Each token also has its own small pattern, so you can spot the same person at a glance.
 
 The real values are encrypted in a vault. Only a person with the right role can put them back, and each time is recorded.
 
@@ -16,13 +16,13 @@ The real values are encrypted in a vault. Only a person with the right role can 
 
 On your own computer, a short introduction takes you through five steps:
 
-1. What PrivAI does, with a table you can drag.
+1. What PrivAI does, with a sheet you can roll back.
 2. Your account. The password needs at least 12 characters, and nobody can reset it for you.
 3. A check that every part works.
 4. The rules that are active.
 5. A first try with invented customers.
 
-To see the introduction again, open the menu with your institution's name and choose **Show the introduction**. On a phone, the menu is under **More**.
+To see the introduction again, open the account menu at the top right and choose **Show the introduction**. On a phone, the menu is under **More**.
 
 The **Getting started** list on your first page shows what you have not tried yet. It ticks itself off as you work.
 

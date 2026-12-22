@@ -1,6 +1,5 @@
-import '@fontsource/ibm-plex-sans-arabic/arabic-400.css'
-import '@fontsource/ibm-plex-sans-arabic/arabic-500.css'
-import '@fontsource/ibm-plex-sans-arabic/arabic-600.css'
+import '@fontsource-variable/handjet/wght.css'
+import '@fontsource-variable/readex-pro/wght.css'
 import './styles.css'
 import { MotionConfig } from 'motion/react'
 import { StrictMode } from 'react'

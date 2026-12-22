@@ -91,15 +91,15 @@ function Shell({ nav, me, pending, onOut, children }: { nav: Nav[]; me: Me; pend
   // A phone has room for four places and "More"
   const [first, rest] = nav.length > 5 ? [nav.slice(0, 4), nav.slice(4)] : [nav, []]
   return <div className="app">
-    <aside className="side">
-      <div className="brand"><img src="/icon.svg" width={30} height={30} alt="" />PrivAI Guard</div>
-      <nav className="nav" aria-label="Main">{nav.map(([to, label, icon]) => <Link key={to} to={to} aria-current={here(to) ? 'page' : undefined}>
-        {here(to) && <motion.span layoutId="nav" className="thumb" transition={spring} style={{ borderRadius: 12 }} />}<Icon name={icon} /><span>{label}</span>{badge(to)}</Link>)}</nav>
+    <header className="mast">
+      <Link className="brand" to="/"><img src="/icon.svg" width={34} height={34} alt="" /><span>PrivAI Guard</span></Link>
+      <nav className="tabs" aria-label="Main">{nav.map(([to, label]) => <Link key={to} to={to} aria-current={here(to) ? 'page' : undefined}>
+        {here(to) && <motion.span layoutId="nav" className="thumb" transition={spring} />}<span>{label}</span>{badge(to)}</Link>)}</nav>
       <div className="me" ref={pop}>
-        <button type="button" aria-expanded={menu} onClick={() => setMenu(!menu)}><span className="avatar" aria-hidden>{me.email[0].toUpperCase()}</span><span className="grow"><span style={{ fontWeight: 600 }}>{me.institution}</span><span className="soft small">{me.email}</span></span></button>
-        <AnimatePresence>{menu && <motion.div className="pop" initial={{ opacity: 0, scale: .9, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: .9, y: 8 }} transition={{ ...spring, duration: .28 }}><Account me={me} onOut={onOut} /></motion.div>}</AnimatePresence>
+        <button type="button" aria-expanded={menu} aria-label={`${me.institution}, your account`} onClick={() => setMenu(!menu)}><span>{me.institution}</span><Icon name="account" size={24} /></button>
+        <AnimatePresence>{menu && <motion.div className="pop" initial={{ opacity: 0, scale: .9, y: -8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: .9, y: -8 }} transition={{ ...spring, duration: .28 }}><Account me={me} onOut={onOut} /></motion.div>}</AnimatePresence>
       </div>
-    </aside>
+    </header>
     <main className="main">{children}</main>
     <nav className="tabbar" aria-label="Main">
       {first.map(([to, label, icon]) => <Link key={to} to={to} aria-current={here(to) ? 'page' : undefined}><Icon name={icon} size={25} />{label}{badge(to)}</Link>)}
@@ -118,16 +118,14 @@ function Account({ me, onOut }: { me: Me; onOut: () => void }) {
   </div>
 }
 
-/** Large title that folds into the bar as it scrolls away. */
+/** One sheet of the form. Its sections are parts of the same sheet, separated by perforations. */
 export function Page({ title, lead, action, help, back, children }: { title: string; lead?: ReactNode; action?: ReactNode; help?: string; back?: [to: string | (() => void), label: string]; children: ReactNode }) {
-  const h = useRef<HTMLHeadingElement>(null), [over, setOver] = useState(false)
-  useEffect(() => { document.title = `${title} · PrivAI Guard`; const o = new IntersectionObserver(([e]) => setOver(!e.isIntersecting && e.boundingClientRect.top < 60), { rootMargin: '-52px 0px 0px' }); o.observe(h.current!); return () => o.disconnect() }, [title])
+  useEffect(() => { document.title = `${title} · PrivAI Guard` }, [title])
   const b = back && <><Icon name="back" size={20} />{back[1]}</>
-  return <>
-    <div className={`top ${over ? 'over' : ''}`}><span className="title" aria-hidden>{title}</span>{help && <Button to={`/guide/${help}`} size="round" aria-label="Help with this page" title="Help with this page"><Icon name="help" size={21} width={1.9} /></Button>}</div>
-    <motion.div className="page" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
-      {back && (typeof back[0] === 'string' ? <Link className="back" to={back[0]}>{b}</Link> : <button type="button" className="btn bare tiny" style={{ margin: '0 0 .5rem -.75rem' }} onClick={back[0]}>{b}</button>)}
-      <header className="head"><div className="grow" style={{ minWidth: 'min(100%, 20rem)' }}><h1 ref={h}>{title}</h1>{lead && <p>{lead}</p>}</div>{action && <div className="row">{action}</div>}</header>
-      {children}
-    </motion.div></>
+  return <motion.div className="page" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
+    <div className="page-top">{back ? typeof back[0] === 'string' ? <Link className="back" to={back[0]}>{b}</Link> : <button type="button" className="back" onClick={back[0]}>{b}</button> : <span />}
+      {help && <Link className="back" to={`/guide/${help}`}><Icon name="help" size={20} />Help with this page</Link>}</div>
+    <header className="head"><div className="grow" style={{ minWidth: 'min(100%, 20rem)' }}><h1>{title}</h1>{lead && <p>{lead}</p>}</div>{action && <div className="row">{action}</div>}</header>
+    {children}
+  </motion.div>
 }

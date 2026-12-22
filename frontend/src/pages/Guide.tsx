@@ -4,7 +4,7 @@ import source from '../../../docs/user-guide.md?raw'
 import { Page } from '../App'
 import { Markdown, Risk } from '../components/data'
 import { Button, Card, Empty, Icon, SelectField, TextField } from '../components/kit'
-import Lens from '../components/Lens'
+import Peel from '../components/Peel'
 
 /** The guide is docs/user-guide.md. Each "## Title <!-- id -->" is a page; <!-- lens --> and <!-- risk --> become live examples.
  *  Its links are written to work on GitHub, and are turned into links inside the app here. */
@@ -12,7 +12,7 @@ const slug = (t: string) => t.toLowerCase().replace(/[^\w\s-]/g, '').trim().repl
 const ids = new Map([...source.matchAll(/^## (.+?) <!-- ([\w-]+) -->$/gm)].map(m => [slug(m[1]), m[2]]))
 const text = source.replace(/\]\(http:\/\/localhost:8080/g, '](').replace(/\]\(#([\w-]+)\)/g, (_, a) => `](/guide/${ids.get(a) ?? ''})`)
 const PARTS = [...text.matchAll(/^## (.+?) <!-- ([\w-]+) -->\n([\s\S]*?)(?=^## |$(?![\s\S]))/gm)].map(([, title, id, body]) => ({ id, title, body: body.trim(), text: (title + ' ' + body).toLowerCase() }))
-const EXAMPLE: Record<string, () => any> = { '<!-- lens -->': () => <div style={{ maxWidth: '34rem', margin: '1.5rem 0' }}><Lens /></div>, '<!-- risk -->': () => <div style={{ maxWidth: '30rem', margin: '1.5rem 0' }}><Risk before={78} after={16} /></div> }
+const EXAMPLE: Record<string, () => any> = { '<!-- lens -->': () => <div className="peel-box"><Peel rest={30} /></div>, '<!-- risk -->': () => <div style={{ maxWidth: '30rem', margin: '1.5rem 0' }}><Risk before={78} after={16} /></div> }
 
 export default function Guide() {
   const { part } = useParams(), go = useNavigate(), [q, setQ] = useState('')
