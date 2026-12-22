@@ -2,6 +2,7 @@
 """PrivAI Guard, local edition. One command, everything stays on this computer.
 
     python3 privai.py            install what is missing, start, open the browser
+    python3 privai.py --prepare  install what is missing, but do not start
     python3 privai.py --check    install what is missing and run the tests
     python3 privai.py --reset    delete all local data (asks first)
 """
@@ -19,7 +20,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 BACK, FRONT, VENV = ROOT / "backend", ROOT / "frontend", ROOT / ".venv"
+TOOLS = ROOT / ".tools"  # private copies made by install.sh or install.ps1
 PY = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
+def use_private_tools() -> None:
+    """Put the tools the installer downloaded, if any, within reach."""
+    dirs = [TOOLS / "node" / ("" if os.name == "nt" else "bin")]
+    if os.name == "nt":
+        dirs.append(Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Tesseract-OCR")
+    os.environ["PATH"] = os.pathsep.join([str(d) for d in dirs if d.is_dir()] + [os.environ.get("PATH", "")])
+    if (TOOLS / "tessdata").is_dir():
+        os.environ.setdefault("TESSDATA_PREFIX", str(TOOLS / "tessdata"))
 
 
 def stamp_ok(stamp: Path, files: list[Path]) -> tuple[bool, str]:
@@ -76,6 +88,7 @@ def main() -> None:
     p.add_argument("--port", type=int, default=8080)
     p.add_argument("--data", type=Path, default=ROOT / "data", help="where to keep the database, vault and keys")
     p.add_argument("--no-browser", action="store_true")
+    p.add_argument("--prepare", action="store_true")
     p.add_argument("--check", action="store_true")
     p.add_argument("--reset", action="store_true")
     a = p.parse_args()
@@ -87,7 +100,10 @@ def main() -> None:
             shutil.rmtree(data)
             print("Deleted.")
         return
+    use_private_tools()
     prepare(a.check)
+    if a.prepare:
+        return
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     if a.check:
         sys.exit(subprocess.run([str(PY), "-m", "pytest", "-q"], cwd=BACK, env=env).returncode)

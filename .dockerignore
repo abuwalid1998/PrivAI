@@ -9,3 +9,4 @@ backups
 dist-offline
 deployment/compose
 docs
+.tools
