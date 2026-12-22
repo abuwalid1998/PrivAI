@@ -243,3 +243,8 @@ def test_anomalous_volume_goes_to_review(fresh):
         fresh.analyst.post("/tokenization/transform", json={"source": [{"balance": i}]})
     d = fresh.analyst.protect([{"balance": i} for i in range(3000)])
     assert d["assessment"]["status"] == "REVIEW" and "Unusual activity" in json.dumps(d["assessment"]["reasons"])
+
+
+def test_a_date_inside_text_is_generalised(bank):
+    d = bank.analyst.protect([{"customer_name": "Ahmad Khalil", "note": "Large deposit on 2026-03-12."}])
+    assert d["transformed_data"][0]["note"] == "Large deposit on 2026-03."

@@ -140,6 +140,8 @@ def find_patterns(text: str) -> list[Span]:
     for m in _BORN.finditer(text):
         if CTX["birth"].search(_before(text, m.start())):
             out.append(Span("DATE_OF_BIRTH", *m.span(), .92, "pattern"))
+        elif not re.match(r"[\w/-]", text[m.end():m.end() + 1]) and not re.search(r"[\w/.-]$", text[:m.start()][-1:]):
+            out.append(Span("DATE", *m.span(), .8, "pattern"))
     for m in _NUMBER.finditer(text):
         ctx = _before(text, m.start())
         kind = _nearest(ctx)
@@ -174,5 +176,7 @@ def scrub(text: str) -> str:
     """Replace anything that looks like an identifier. Used for logs and audit."""
     text = normalize(text)
     for s in reversed(find_patterns(text)):
+        if s.entity_type == "DATE":
+            continue
         text = f"{text[:s.start]}[{s.entity_type}]{text[s.end:]}"
     return text

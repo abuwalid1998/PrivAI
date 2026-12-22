@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, File, Form, Header, UploadFile
+from fastapi import APIRouter, File, Form, Header, Query, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -203,6 +203,13 @@ def list_tasks(s: Db, limit: int = 50, who: Principal = need("task.read")):
 @router.get("/tasks/{task_id}", tags=["tasks"])
 def get_task(task_id: uuid.UUID, s: Db, who: Who):
     return task_view(s, assessment_or_404(s, who, task_id))
+
+
+@router.get("/tasks/{task_id}/tokens", tags=["tasks"])
+def task_tokens(task_id: uuid.UUID, s: Db, who: Who, types: Annotated[list[str] | None, Query()] = None):
+    """The tokens of a task, to build a restoration request. Tokens are not sensitive."""
+    a = assessment_or_404(s, who, task_id)
+    return {"tokens": sorted(t for t, v in (a.tokens or {}).items() if not types or v[0] in types)}
 
 
 # -- restoration --------------------------------------------------------------------

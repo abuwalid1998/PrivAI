@@ -18,7 +18,7 @@ def kinds(text):
     ("password: Winter2026!", "PASSWORD"), ("كلمة المرور: secret99", "PASSWORD"), ("key AKIAIOSFODNN7EXAMPLE", "API_KEY"),
     ("postgres://svc:hunter22@db/x", "PASSWORD"), ("رقم الهوية ٤٠١٢٣٤٥٦٧", "NATIONAL_ID"), ("account 12\u200b3456\u200b789", "ACCOUNT_NUMBER"),
     ("call +970 599 123 456", "PHONE"), ("العميل محمد الخطيب اتصل", "PERSON"), ("Ahmad Khalil called", "PERSON"), ("ACCOUNT_12345678", "REFERENCE_ID"),
-    ("born 12/04/1988", "DATE_OF_BIRTH"), ("diagnosed with asthma.", "DIAGNOSIS"), ("an unexplained 48213377 appears", "REFERENCE_ID"),
+    ("born 12/04/1988", "DATE_OF_BIRTH"), ("Large deposit on 12/03/2026.", "DATE"), ("diagnosed with asthma.", "DIAGNOSIS"), ("an unexplained 48213377 appears", "REFERENCE_ID"),
 ])
 def test_detects(text, kind):
     assert kind in kinds(text)
