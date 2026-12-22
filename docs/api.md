@@ -13,6 +13,7 @@ Base path `/api/v1`. The full description is served at `/api/openapi.json`. Send
 | `GET /artifacts/{id}`, `POST /artifacts/{id}/finalize`, `GET /artifacts/{id}/download` | Reads a report, makes a file, downloads it |
 | `POST /artifacts/inspect` | Checks a text against a task |
 | `POST /tokenization/detokenize`, `.../detokenize/request` | Restores values, or asks a reviewer |
+| `/start`, `/start/check` | First-use steps for the signed-in person, and whether each part of the system is ready |
 | `/policies`, `/approvals`, `/audit/events`, `/audit/verify`, `/dashboards`, `/admin/*`, `/sources`, `/dictionary` | Management |
 
 ## Example

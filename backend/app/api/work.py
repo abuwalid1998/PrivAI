@@ -43,6 +43,11 @@ def providers() -> list[dict]:
         return _cache["list"]
 
 
+def forget_providers() -> None:
+    with _cache_lock:
+        _cache["at"] = 0.0
+
+
 def provider(pid: str) -> dict:
     p = next((p for p in providers() if p["id"] == pid), None)
     return p or fail(422, f"There is no AI provider called '{pid}'.")

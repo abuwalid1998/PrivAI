@@ -4,6 +4,14 @@ You need one Linux server with Docker and Compose 2.24 or newer, 4 CPU cores and
 
 ## Install
 
+On Ubuntu or Debian, one command installs Docker if needed, downloads the project, creates the secrets and builds the images:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/abuwalid1998/PrivAI/main/install.sh | bash -s -- --enterprise privai.bank.local admin@bank.example BANK
+```
+
+Or step by step:
+
 ```bash
 cd deployment/compose
 ```

@@ -17,7 +17,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import metrics
 from .ai_gateway.providers.base import ProviderError
-from .api import auth, manage, work
+from .api import auth, manage, start, work
 from .artifacts.storage import StorageError
 from .core.config import get_settings
 from .database.session import engine, init_schema
@@ -108,7 +108,7 @@ def create_app() -> FastAPI:
         log.exception("unhandled error", exc_info=exc)
         return JSONResponse({"detail": {"message": "Something went wrong. Nothing was released."}}, 500)
 
-    for r in (auth.router, work.router, manage.router):
+    for r in (auth.router, start.router, work.router, manage.router):
         app.include_router(r, prefix="/api/v1")
 
     @app.get("/health", include_in_schema=False)

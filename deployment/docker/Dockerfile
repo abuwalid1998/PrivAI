@@ -5,6 +5,8 @@ WORKDIR /ui
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
+# The app shows the user guide
+COPY docs/user-guide.md /docs/user-guide.md
 RUN npm run build
 
 FROM ${REGISTRY}/library/python:3.12-slim AS base

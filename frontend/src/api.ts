@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export class ApiError extends Error {
   constructor(message: string, public status: number, public needsApproval = false) { super(message) }
@@ -20,18 +20,27 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
     if (r.status === 401 && !path.startsWith('/auth/')) window.dispatchEvent(new Event('signed-out'))
     throw new ApiError(data?.detail?.message ?? data?.detail ?? `The server answered with an error (${r.status}).`, r.status, data?.detail?.needs_approval)
   }
+  if (opts.method || opts.body || opts.form) window.dispatchEvent(new Event('saved'))
   return data
 }
 
-export function useApi<T = any>(path: string | null) {
+/** Loads a path. With keep, the previous result stays on screen while the next one loads. */
+export function useApi<T = any>(path: string | null, keep = false) {
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(!!path)
+  const latest = useRef(path)
+  latest.current = path
   const reload = useCallback(async () => {
     if (!path) return
-    try { setData(await api<T>(path)); setError('') } catch (e) { setError((e as Error).message) }
+    setLoading(true)
+    // An answer to an earlier path must not replace the current one
+    try { const d = await api<T>(path); if (latest.current === path) { setData(d); setError('') } }
+    catch (e) { if (latest.current === path) setError((e as Error).message) }
+    finally { if (latest.current === path) setLoading(false) }
   }, [path])
-  useEffect(() => { setData(null); reload() }, [reload])
-  return { data, error, reload, setData }
+  useEffect(() => { if (!keep) setData(null); setError(''); reload() }, [reload, keep])
+  return { data, error, loading, reload, setData }
 }
 
 export type Me = { id: string; email: string; department: string; roles: string[]; permissions: string[]; institution: string; edition: string }
@@ -48,5 +57,8 @@ export type Task = {
 }
 export type Provider = { id: string; label: string; external: boolean; available: boolean; models: string[]; default_model: string; uses_ai_model: boolean }
 
+export type Start = { first_use: boolean; steps: { id: string; done: boolean }[] }
+
+export const count = (n: number, one: string, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`
 export const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-export const words = (s: string) => { const t = s.replace(/_/g, ' ').toLowerCase().replace(/\bai\b/g, 'AI'); return t.charAt(0).toUpperCase() + t.slice(1) }
+export const words = (s: string) => { const t = s.replace(/_/g, ' ').toLowerCase().replace(/\bapi ?key/g, 'API key').replace(/\bai\b/g, 'AI'); return t.charAt(0).toUpperCase() + t.slice(1) }
