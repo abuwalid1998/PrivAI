@@ -1,5 +1,7 @@
 # Architecture
 
+This page maps the system to its code. For what happens to your data, in plain words and with an example, read [how it works](how-it-works.md).
+
 ```
  browser / agent ──TLS──► proxy ──► API ◄────► PostgreSQL (tasks, policies, audit; no original values)
                                      │  └────► Redis ──► workers (AI jobs), scheduler (retention)
@@ -17,10 +19,10 @@ In the local edition the same modules run in one process.
 1. **Parse** (`discovery/parsers.py`). JSON, CSV, Excel, Word, PDF, text and images. The original is not stored.
 2. **Find** (`discovery/`). Patterns with checksums, column names, English and Arabic names, Presidio with spaCy, your own dictionary, and inference for unlabelled columns. A small classifier rates sentences in context.
 3. **Decide** (`policies/model.py`). Each finding gets one action. Required rules win, then the more specific rule, then the stricter one. Machine learning can raise risk but can never relax a rule.
-4. **Transform** (`tokenization/engine.py`). Keep, generalise, mask, tokenise, remove or block. The result is scanned again, up to three times, and anything left blocks the task.
+4. **Transform** (`tokenization/engine.py`). Keep, generalise, mask, tokenise, remove or block. The result is scanned again, up to three times. Highly sensitive data that is still readable blocks the task, and anything else goes to review.
 5. **Score** (`risk/engine.py`). Seven weighted measures before and after, mapped to allow, allow with controls, review or block.
 6. **Generate** (`ai_gateway/`). The gateway checks the payload hash and scans again before anything goes to a model.
-7. **Inspect** (`artifacts/service.py`). The answer is checked for invented tokens, originals and new identifiers, and held if any appear. It is also held if the policy changed while the job ran.
+7. **Inspect** (`artifacts/service.py`). The answer is checked for original values and new identifiers, and held if any appear. An invented token only adds a note. It is also held if the policy changed while the job ran.
 8. **Restore** (`artifacts/service.py`). Needs permission, the same department, a reason, and approval above a limit. Restored files are deleted after 24 hours.
 
 If the detection model, the vault, storage or the queue is down, the task stops and nothing is released.

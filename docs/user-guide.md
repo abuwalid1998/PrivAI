@@ -174,6 +174,25 @@ ollama pull qwen2.5:7b
 
 Small models make mistakes. Check the figures in every AI-written report.
 
+## How it works <!-- how -->
+
+PrivAI stands between your data and the AI. Every task takes the same path:
+
+1. **Read.** PrivAI reads your file. The original is not kept.
+2. **Find.** Column names, patterns, name lists, a language model and your own terms are used together to find sensitive data.
+3. **Protect.** The policy decides what happens to each value. Real values go to the vault, encrypted.
+4. **Search again.** PrivAI searches its own result, and protects what it missed.
+5. **Decide.** The remaining risk is scored. The task is allowed, blocked or sent to a reviewer.
+6. **Write.** The AI gets the protected copy, never the real values. It has no connection to the vault.
+7. **Check.** The report is held if it contains a real value or an identifier that was not in the approved data.
+8. **Restore.** If you may do so, you put real names into your own copy of the report. The reason is recorded.
+
+If a part that PrivAI depends on is not running, the task stops. It never continues with less protection.
+
+PrivAI keeps the protected copy and the report for 30 days, the values behind tokens for 90 days, and files with real names for 24 hours. A policy can change the first two.
+
+The full explanation, with an example and diagrams, is in `docs/how-it-works.md` in the project folder.
+
 ## Problems and fixes <!-- problems -->
 
 | What you see | What to do |
