@@ -1,38 +1,37 @@
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Switch, TextField, Typography } from '@mui/material'
+import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { api, useApi, when } from '../api'
-import { useApp } from '../App'
-import { Loading, Page, Panel, Report, Status } from '../components/ui'
-import { ink } from '../theme'
+import { Page, useApp } from '../App'
+import { Markdown } from '../components/data'
+import { Button, Card, Empty, Loading, Notice, Segmented, Sheet, spring, Status, TextField } from '../components/kit'
 
 const KIND: Record<string, string> = { assessment: 'Use protected data', artifact: 'Release a held report', detokenize: 'Restore real values' }
 
 export default function Approvals() {
   const { can, say, refreshCount } = useApp()
-  const [all, setAll] = useState(false)
-  const { data, error, reload } = useApi<any[]>(`/approvals?status=${all ? 'ALL' : 'PENDING'}`)
-  const [pick, setPick] = useState<{ a: any; approve: boolean } | null>(null)
-  const [note, setNote] = useState('')
-  const [fail, setFail] = useState('')
-  const [shown, setShown] = useState<Record<string, string>>({})
+  const [show, setShow] = useState('PENDING')
+  const { data, error, reload } = useApi<any[]>(`/approvals?status=${show}`)
+  const [pick, setPick] = useState<{ a: any; approve: boolean } | null>(null), [open, setOpen] = useState(false)
+  const [note, setNote] = useState(''), [fail, setFail] = useState(''), [text, setText] = useState<Record<string, string>>({}), [busy, setBusy] = useState(false)
+  const ask = (a: any, approve: boolean) => { setPick({ a, approve }); setNote(''); setFail(''); setOpen(true) }
   async function decide() {
-    try { await api(`/approvals/${pick!.a.id}/decide`, { body: { approve: pick!.approve, note } }); say(pick!.approve ? 'Approved' : 'Rejected'); setPick(null); setNote(''); setFail(''); reload(); refreshCount() } catch (e) { setFail((e as Error).message) }
+    setBusy(true)
+    try { await api(`/approvals/${pick!.a.id}/decide`, { body: { approve: pick!.approve, note } }); say(pick!.approve ? 'Approved' : 'Rejected'); setOpen(false); reload(); refreshCount() } catch (e) { setFail((e as Error).message) } finally { setBusy(false) }
   }
-  return <Page title="Approvals" lead={can('approve') ? 'Requests that need a person to decide.' : 'Your requests and what was decided.'} action={<FormControlLabel control={<Switch checked={all} onChange={(_, c) => setAll(c)} />} label="Show decided" />}>
-    {!data ? <Loading error={error} /> : data.length === 0 ? <Panel><Typography>Nothing is waiting.</Typography></Panel> : data.map(a => <Panel key={a.id} title={KIND[a.kind]}>
-      <Typography>{a.summary}</Typography>
-      <Typography color="text.secondary">{a.requested_by}{a.department && `, ${a.department}`}, {when(a.created_at)}{a.details.residual_score != null && `, remaining risk ${a.details.residual_score}`}</Typography>
-      {a.details.reasons && <Box component="ul" sx={{ pl: 2.5, my: 1 }}>{a.details.reasons.map((r: string) => <li key={r}>{r}</li>)}</Box>}
-      {shown[a.id] && <Box sx={{ borderLeft: `3px solid ${ink.warn}`, pl: 2, my: 1 }}><Report md={shown[a.id]} /></Box>}
-      <Box sx={{ display: 'flex', gap: 1, mt: 1.5, alignItems: 'center', flexWrap: 'wrap' }}>
-        {a.status !== 'PENDING' ? <><Status value={a.status} />{a.note && <span>{a.note}</span>}</> : can('approve') && <>
-          <Button variant="contained" onClick={() => setPick({ a, approve: true })}>Approve</Button><Button variant="outlined" color="error" onClick={() => setPick({ a, approve: false })}>Reject</Button></>}
-        {a.kind !== 'artifact' && can('task.read') && <Button component={Link} to={`/tasks/${a.target_id}`}>Open task</Button>}
-        {a.kind === 'artifact' && can('approve') && a.status === 'PENDING' && !shown[a.id] && <Button onClick={() => api(`/artifacts/${a.target_id}`).then(r => setShown({ ...shown, [a.id]: r.report }), e => setFail(e.message))}>Read the report</Button>}
-      </Box></Panel>)}
-    <Dialog open={!!pick} onClose={() => setPick(null)} fullWidth maxWidth="xs"><DialogTitle>{pick?.approve ? 'Approve this request?' : 'Reject this request?'}</DialogTitle>
-      <DialogContent sx={{ display: 'grid', gap: 2 }}><Typography>{pick?.a.summary}</Typography><TextField label="Note" value={note} onChange={e => setNote(e.target.value)} multiline />{fail && <Alert severity="error">{fail}</Alert>}</DialogContent>
-      <DialogActions><Button onClick={() => { setPick(null); setFail('') }}>Cancel</Button><Button variant="contained" color={pick?.approve ? 'primary' : 'error'} onClick={decide}>{pick?.approve ? 'Approve' : 'Reject'}</Button></DialogActions></Dialog>
+  return <Page title="Approvals" help="approvals" lead={can('approve') ? 'Requests that need a person to decide.' : 'Your requests and what was decided.'} action={<Segmented label="Show" value={show} onChange={setShow} options={[['PENDING', 'Waiting'], ['ALL', 'All']]} />}>
+    {!data ? <Card><Loading error={error} retry={reload} /></Card> : !data.length ? <Card><Empty icon="approvals">{show === 'ALL' ? 'No requests yet.' : 'Nothing is waiting for a decision.'}</Empty></Card> :
+      <div className="stack"><AnimatePresence mode="popLayout" initial={false}>{data.map(a => <motion.div key={a.id} layout exit={{ opacity: 0, scale: .96 }} transition={spring}><Card>
+        <div className="row" style={{ justifyContent: 'space-between', marginBottom: '.375rem' }}><h2>{KIND[a.kind]}</h2>{a.status !== 'PENDING' && <Status value={a.status} />}</div>
+        <p>{a.summary.replace(/[A-Z]+(_[A-Z]+)+/g, (code: string) => code.replace(/_/g, ' ').toLowerCase())}</p><p className="soft small">{a.requested_by}{a.department && `, ${a.department}`}, {when(a.created_at)}{a.details.residual_score != null && `, remaining risk ${a.details.residual_score}`}</p>
+        {a.details.reasons && <ul style={{ paddingInlineStart: '1.125rem', marginTop: '.75rem' }}>{a.details.reasons.map((r: string) => <li key={r}>{r}</li>)}</ul>}
+        {a.status !== 'PENDING' && a.note && <p style={{ marginTop: '.5rem' }}><b>Note:</b> {a.note}</p>}
+        {text[a.id] && <div style={{ margin: '1rem 0', padding: '1.125rem', borderRadius: '1rem', background: 'var(--well)' }}><Markdown md={text[a.id]} /></div>}
+        <div className="row" style={{ marginTop: '1rem' }}>
+          {a.status === 'PENDING' && can('approve') && <><Button look="main-act" onClick={() => ask(a, true)}>Approve</Button><Button look="risky" onClick={() => ask(a, false)}>Reject</Button></>}
+          {a.kind !== 'artifact' && can('task.read') && <Button look="bare" to={`/tasks/${a.target_id}`}>Open task</Button>}
+          {a.kind === 'artifact' && can('approve') && a.status === 'PENDING' && !text[a.id] && <Button look="bare" onClick={() => api(`/artifacts/${a.target_id}`).then(r => setText({ ...text, [a.id]: r.report }), e => say(e.message))}>Read the report</Button>}</div>
+      </Card></motion.div>)}</AnimatePresence></div>}
+    <Sheet open={open} title={pick?.approve ? 'Approve this request?' : 'Reject this request?'} onClose={() => setOpen(false)} footer={<><Button onClick={() => setOpen(false)}>Cancel</Button><Button look={pick?.approve ? 'main-act' : 'danger'} onClick={decide} disabled={busy}>{pick?.approve ? 'Approve' : 'Reject'}</Button></>}>
+      <p>{pick?.a.summary}</p><TextField label="Note (optional)" area rows={3} value={note} onChange={setNote} hint="Shown to the person who asked, and kept in the audit trail" />{fail && <Notice tone="bad">{fail}</Notice>}</Sheet>
   </Page>
 }

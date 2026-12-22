@@ -1,47 +1,30 @@
-import { Alert, Box, Button, TextField, Typography } from '@mui/material'
 import { useEffect, useState, type FormEvent } from 'react'
-import { api, useApi } from '../api'
-import { Token } from '../components/ui'
-import { ink } from '../theme'
+import { api } from '../api'
+import type { Config } from '../App'
+import { Button, Notice, TextField } from '../components/kit'
+import Lens from '../components/Lens'
 
-export default function SignIn({ onDone }: { onDone: () => void }) {
-  const { data: cfg, error: down } = useApi('/auth/config')
+export default function SignIn({ cfg, onDone }: { cfg: Config; onDone: () => void }) {
   const [f, setF] = useState({ institution: '', email: '', password: '' })
   const [error, setError] = useState(new URLSearchParams(location.search).get('login_error') ?? '')
   const [busy, setBusy] = useState(false)
-  useEffect(() => { if (location.search.includes('login_error')) history.replaceState(null, '', '/') }, [])
-  const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value })
-  const setup = cfg?.needs_setup
+  useEffect(() => { document.title = 'Sign in · PrivAI Guard'; if (location.search.includes('login_error')) history.replaceState(null, '', '/') }, [])
+  const set = (k: string) => (v: string) => setF({ ...f, [k]: v })
   async function submit(e: FormEvent) {
     e.preventDefault(); setBusy(true); setError('')
-    try {
-      await api(setup ? '/auth/setup' : '/auth/login', { body: setup || cfg.ask_institution ? f : { email: f.email, password: f.password } })
-      onDone()
-    } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
+    try { await api('/auth/login', { body: cfg.ask_institution ? f : { email: f.email, password: f.password } }); onDone() } catch (e) { setError((e as Error).message); setBusy(false) }
   }
-  return (
-    <Box sx={{ minHeight: '100vh', display: 'grid', gridTemplateColumns: { md: '1.1fr 1fr' } }}>
-      <Box sx={{ bgcolor: ink.petrol, color: '#fff', p: { xs: 3, md: 7 }, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 4 }}>
-        <Typography variant="h1" sx={{ fontSize: { xs: '1.75rem', md: '2.6rem' }, maxWidth: '15ch' }}>Your AI reads the numbers, not the names</Typography>
-        <Box sx={{ display: { xs: 'none', md: 'block' }, bgcolor: '#fff', color: ink.text, p: 3, maxWidth: 480, lineHeight: 2.1, borderRadius: 1 }} aria-hidden>
-          <Token>PERSON_7K2M9QXA</Token> holds account <Token>ACCOUNT_4F8TRW2N</Token> with a balance of 4,500. The balance rose by 12% in March, more than any other customer in Palestine.
-        </Box>
-        <Typography sx={{ maxWidth: '46ch', color: '#dcebec' }}>PrivAI Guard replaces identities with tokens before an AI model sees your data. Only authorised people can put them back.</Typography>
-      </Box>
-      <Box sx={{ display: 'grid', placeItems: 'center', p: 3, bgcolor: ink.paper }}>
-        <Box component="form" onSubmit={submit} sx={{ width: '100%', maxWidth: 380, display: 'grid', gap: 2 }}>
-          <Typography variant="h2" component="h2" sx={{ fontSize: '1.5rem' }}>{setup ? 'Set up PrivAI on this computer' : 'Sign in'}</Typography>
-          {setup && <Typography color="text.secondary">Create the first account. It stays on this computer.</Typography>}
-          {(error || down) && <Alert severity="error">{error || down}</Alert>}
-          {cfg?.sso && <Button variant="contained" size="large" href="/api/v1/auth/oidc/login">Sign in with single sign-on</Button>}
-          {(cfg?.password_login || setup) && <>
-            {(setup || cfg.ask_institution) && <TextField label={setup ? 'Institution name' : 'Institution code'} value={f.institution} onChange={set('institution')} required autoComplete="organization" />}
-            <TextField label="Email" type="email" value={f.email} onChange={set('email')} required autoComplete="username" />
-            <TextField label="Password" type="password" value={f.password} onChange={set('password')} required autoComplete={setup ? 'new-password' : 'current-password'} helperText={setup ? 'At least 12 characters' : undefined} />
-            <Button type="submit" variant={cfg?.sso ? 'outlined' : 'contained'} size="large" disabled={busy}>{setup ? 'Create account' : 'Sign in'}</Button>
-          </>}
-        </Box>
-      </Box>
-    </Box>
-  )
+  return <div className="sign">
+    <div className="sign-show"><h1>Your AI reads the numbers, not the names</h1><div style={{ maxWidth: '36rem' }}><Lens /></div></div>
+    <main className="sign-form"><form onSubmit={submit}>
+      <div className="row"><img src="/icon.svg" width={40} height={40} alt="" /><h2 style={{ fontSize: '1.625rem' }}>Sign in</h2></div>
+      {error && <Notice tone="bad">{error}</Notice>}
+      {cfg.sso && <Button look="main-act" size="big" href="/api/v1/auth/oidc/login">Sign in with single sign-on</Button>}
+      {cfg.password_login && <>
+        {cfg.ask_institution && <TextField label="Institution code" value={f.institution} onChange={set('institution')} required autoComplete="organization" />}
+        <TextField label="Email" type="email" value={f.email} onChange={set('email')} required autoComplete="username" />
+        <TextField label="Password" type="password" value={f.password} onChange={set('password')} required autoComplete="current-password" />
+        <Button type="submit" look={cfg.sso ? '' : 'main-act'} size="big" disabled={busy}>{busy ? 'Signing in' : 'Sign in'}</Button></>}
+    </form></main>
+  </div>
 }

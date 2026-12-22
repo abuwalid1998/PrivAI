@@ -8,5 +8,6 @@ data
 backups
 dist-offline
 deployment/compose
-docs
+docs/*
+!docs/user-guide.md
 .tools

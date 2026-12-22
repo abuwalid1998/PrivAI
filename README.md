@@ -46,7 +46,9 @@ git clone https://github.com/abuwalid1998/PrivAI.git
 cd PrivAI && python3 privai.py
 ```
 
-The first start downloads packages and builds the interface. After that it needs no internet. It opens http://localhost:8080 and listens only on this computer. Choose **Use sample customers** to try it.
+The first start downloads packages and builds the interface. After that it needs no internet. It opens http://localhost:8080 and listens only on this computer.
+
+The first time, a short introduction creates your account, checks that every part works, shows what happens to your data and protects six sample customers. The [user guide](docs/user-guide.md) covers every page, and is also inside the app.
 
 The built-in analyst works at once and does exact calculations without a language model. For written reports, install [Ollama](https://ollama.com), pull a model, and PrivAI finds it:
 

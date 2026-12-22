@@ -35,7 +35,7 @@ If the detection model, the vault, storage or the queue is down, the task stops 
 |---|---|
 | `backend/app` | The API and all modules above |
 | `backend/tests` | Tests, including the ten critical cases of the specification |
-| `frontend` | React, TypeScript and Material UI |
+| `frontend` | React and TypeScript. Its own components, with Motion for the animations |
 | `ml` | Classifier training, evaluation and the registry of approved models |
 | `deployment` | Docker images, Compose, monitoring |
 

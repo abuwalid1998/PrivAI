@@ -58,7 +58,8 @@ def prepare(dev: bool) -> None:
             run([sys.executable, "-m", "venv", VENV])
         run([PY, "-m", "pip", "install", "-q", "--disable-pip-version-check", "-r", reqs, "-c", BACK / "constraints.txt"])
         stamp.write_text(h)
-    src = sorted(p for p in [*(FRONT / "src").rglob("*"), FRONT / "package-lock.json", FRONT / "index.html"] if p.is_file())
+    src = sorted(p for p in [*(FRONT / "src").rglob("*"), *(FRONT / "public").rglob("*"), FRONT / "package-lock.json", FRONT / "index.html",
+                              ROOT / "docs" / "user-guide.md"] if p.is_file())
     stamp = FRONT / "dist" / ".stamp"
     ok, h = stamp_ok(stamp, src)
     if not ok:

@@ -1,121 +1,115 @@
-import { Alert, Box, Button, Checkbox, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, LinearProgress, MenuItem, Radio, RadioGroup, TextField, Typography } from '@mui/material'
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { api, ApiError, useApi, when, words, type Artifact, type Dim, type Job, type Task } from '../api'
-import { useApp } from '../App'
-import { DataTable, Loading, Page, Panel, Report, RiskRuler, Status, WithTokens } from '../components/ui'
-import { ink } from '../theme'
+import { AnimatePresence, motion } from 'motion/react'
+import { useEffect, useRef, useState } from 'react'
+import { useParams } from 'react-router-dom'
+import { api, ApiError, count, useApi, when, words, type Artifact, type Dim, type Job, type Task } from '../api'
+import { Page, useApp } from '../App'
+import { DataTable, Markdown, Risk, WithTokens } from '../components/data'
+import { Button, Card, Check, Empty, Loading, Notice, Reveal, Segmented, SelectField, Sheet, spring, Status, TextField } from '../components/kit'
 
 const ACTION: Record<string, string> = { TOKENIZE: 'Replaced with a token', REDACT: 'Removed', MASK: 'Partly hidden', GENERALIZE: 'Made less precise', BLOCK: 'Not allowed', RETAIN: 'Kept' }
+const SENSITIVITY = ['Public', 'Internal', 'Confidential', 'Restricted', 'Critical']
+const active = (j: Job) => j.status === 'QUEUED' || j.status === 'RUNNING'
 
 export default function TaskPage() {
   const { id } = useParams()
   const { can, me } = useApp()
   const { data: t, error, reload } = useApi<Task>(`/tasks/${id}`)
-  const [busy, setBusy] = useState(false)
-  const [fail, setFail] = useState('')
-  const running = t?.jobs.some(j => j.status === 'QUEUED' || j.status === 'RUNNING')
+  const [picked, setView] = useState(''), [busy, setBusy] = useState(false), [fail, setFail] = useState('')
+  const seen = useRef(false) // the sealing plays once, not on every visit to the tab
+  const running = !!t?.jobs.some(active)
   useEffect(() => { if (running) { const h = setInterval(reload, 1500); return () => clearInterval(h) } }, [running, reload])
-  if (!t) return <Loading error={error} />
+  useEffect(() => { setView(''); setFail(''); seen.current = false }, [id])
+  if (!t) return <Page title={error ? 'Task' : 'Opening task'} back={['/', 'Reports']}><Card><Loading error={error} retry={reload} rows={6} /></Card></Page>
   const blocked = t.status === 'BLOCKED', drop = t.risk_reduction
+  const view = picked || (t.jobs.length ? 'report' : t.preview != null ? 'sees' : 'found')
+  const mayWrite = t.status === 'APPROVED' && can('ai.execute') && !t.stale && !running && t.department === me.department
   async function run() {
     setBusy(true); setFail('')
-    try { await api('/ai/execute', { body: { task_id: id }, headers: { 'idempotency-key': crypto.randomUUID?.() ?? String(Date.now()) } }); await reload() } catch (e) { setFail((e as Error).message) } finally { setBusy(false) }
+    try { await api('/ai/execute', { body: { task_id: id }, headers: { 'idempotency-key': crypto.randomUUID?.() ?? String(Date.now()) } }); await reload(); setView('report'); window.scrollTo({ top: 0, behavior: 'smooth' }) } catch (e) { setFail((e as Error).message) } finally { setBusy(false) }
   }
-  return <Page title={words(t.purpose)} lead={<>{t.source}, {t.records.toLocaleString()} {t.records === 1 ? 'record' : 'records'}, started {when(t.created_at)} under policy version {t.policy_version}. <Link to="/" style={{ color: ink.petrol }}>All reports</Link></>} action={<Status value={t.status} />}>
-    <Panel title={blocked ? 'This data cannot be used' : t.status === 'REVIEW' ? 'A reviewer has to approve this first' : drop != null && drop > 0 ? `Risk is ${Math.round(drop)}% lower after protection` : 'Risk after protection'}>
-      <RiskRuler before={t.original_score} after={t.residual_score} blocked={blocked} />
-      <Box component="ul" sx={{ pl: 2.5, my: 1, maxWidth: '78ch' }}>{t.reasons.map(r => <li key={r.reason}>{r.reason}</li>)}</Box>
-      <Dimensions before={t.before} after={blocked ? null : t.after} />
-    </Panel>
-
-    <Panel title="What was found and what happened to it">
-      {t.findings.length === 0 ? <Typography>No sensitive data was found.</Typography> :
-        <DataTable head={['Where', 'What', 'Sensitivity', 'Found', 'Example', 'Result']} rows={t.findings.map(f => {
-          const a = t.transformations.filter(x => x.location === f.location && x.entity_type === f.entity_type)
-          return [f.location.replace(/^\*\./, ''), f.label, ['Public', 'Internal', 'Confidential', 'Restricted', 'Critical'][f.level], f.count, <span style={{ color: ink.soft }}>{f.examples.join(', ')}</span>,
-          <span title={a.map(x => x.reason).join('; ')}>{a.length ? a.map(x => ACTION[x.action]).join(', ') : 'Kept'}{a.some(x => x.mandatory) ? ' (required)' : ''}</span>]
-        })} />}
-    </Panel>
-
-    {t.preview != null && <Panel title="What the AI will see" note={t.token_count > 0 ? `${t.token_count} ${t.token_count === 1 ? 'value is now a token' : 'values are now tokens'}. The same person has the same token throughout this task.` : undefined}>
-      <Preview data={t.preview} total={t.records} />
-      {t.instructions && <Typography sx={{ mt: 1.5 }} dir="auto"><b>Your request:</b> <WithTokens text={t.instructions} /></Typography>}
-    </Panel>}
-
-    {t.status === 'APPROVED' && <Panel title="Report">
-      {t.stale && <Alert severity="info" sx={{ mb: 2 }}>{t.stale}</Alert>}
-      {fail && <Alert severity="error" sx={{ mb: 2 }}>{fail}</Alert>}
-      {can('ai.execute') && !t.stale && !running && t.department === me.department && <Button variant={t.jobs.length ? 'outlined' : 'contained'} size="large" onClick={run} disabled={busy}>{t.jobs.length ? 'Write it again' : 'Write report'}</Button>}
-      {t.jobs.map((j, i) => <JobView key={j.id} job={j} task={t} open={i === 0} reload={reload} />)}
-    </Panel>}
-  </Page>
+  const found = t.findings.reduce((n, f) => n + f.count, 0)
+  return <Page title={words(t.purpose)} back={['/', 'Reports']} help="result" lead={`${t.source}, ${count(t.records, 'record')}, ${when(t.created_at)}, policy version ${t.policy_version}`} action={<Status value={t.status} />}>
+    <div className="stack" style={{ gap: '1.25rem' }}>
+      <Card title={blocked ? 'This data cannot be used' : t.status === 'REVIEW' ? 'A reviewer has to approve this first' : t.status === 'REJECTED' ? 'A reviewer rejected this' : drop != null && drop > 0 ? `Risk is ${Math.round(drop)}% lower` : 'Protected'}>
+        <div className="stack"><Risk key={t.id} before={t.original_score} after={t.residual_score} blocked={blocked} />
+          {(blocked || t.status !== 'APPROVED') && <Notice tone={blocked || t.status === 'REJECTED' ? 'bad' : 'warn'}><ul>{t.reasons.map(r => <li key={r.reason}>{r.reason}</li>)}</ul></Notice>}
+          <Scoring t={t} blocked={blocked} /></div></Card>
+      {t.stale && <Notice>{t.stale}</Notice>}{fail && <Notice tone="bad">{fail}</Notice>}
+      <div style={{ overflowX: 'auto', textAlign: 'center' }}><Segmented label="Show" value={view} onChange={setView} options={[...(t.preview != null ? [['sees', 'What the AI sees'] as const] : []), ['found', 'What was found'], ...(t.status === 'APPROVED' ? [['report', 'Report'] as const] : [])]} /></div>
+      <motion.div key={view} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
+        {view === 'sees' && <Card title="What the AI sees" note={t.token_count > 0 ? `${count(t.token_count, 'value')} replaced by a token. A person keeps the same token throughout this task.` : 'Nothing had to be replaced.'}>
+          <div className={seen.current ? '' : 'sealing'} onAnimationEnd={() => { setTimeout(() => { seen.current = true }, 1500) }}><Preview data={t.preview} total={t.records} /></div>
+          {t.instructions && <p style={{ marginTop: '1rem' }} dir="auto"><b>Your request:</b> <WithTokens text={t.instructions} /></p>}</Card>}
+        {view === 'found' && <Card title="What was found" note={found ? `${count(found, 'sensitive value')}. Examples are partly hidden.` : undefined}>
+          {!found ? <Empty icon="scan">No sensitive data was found.</Empty> : <DataTable label="What was found" head={['Where', 'What', 'Sensitivity', 'Found', 'Example', 'Result']} rows={t.findings.map(f => {
+            const a = t.transformations.filter(x => x.location === f.location && x.entity_type === f.entity_type)
+            return [f.location.replace(/^\*\./, ''), f.label, SENSITIVITY[f.level], f.count, <span className="soft">{f.examples.join(', ')}</span>, <span title={a.map(x => x.reason).join('; ')}>{a.length ? a.map(x => ACTION[x.action]).join(', ') : 'Kept'}{a.some(x => x.mandatory) ? ' (required)' : ''}</span>] })} />}</Card>}
+        {view === 'report' && <div className="stack">{t.jobs.length ? t.jobs.map((j, i) => <JobView key={j.id} job={j} task={t} open={i === 0} reload={reload} again={i === 0 && mayWrite ? run : undefined} busy={busy} />) : <Card><Empty icon="pen">No report yet. Check what the AI sees, then choose Write report.</Empty></Card>}</div>}
+      </motion.div>
+      <AnimatePresence>{mayWrite && !t.jobs.length && <motion.div className="dock" initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 60, opacity: 0 }} transition={{ ...spring, delay: .5 }}>
+        <span className="hide-s">Only the protected data is sent.</span><Button look="main-act" icon="pen" onClick={run} disabled={busy}>Write report</Button></motion.div>}</AnimatePresence>
+    </div></Page>
 }
 
-function Dimensions({ before, after }: { before: Dim[]; after: Dim[] | null }) {
-  const [open, setOpen] = useState(false)
-  return <>
-    <Button size="small" onClick={() => setOpen(!open)} aria-expanded={open} sx={{ px: 0 }}>{open ? 'Hide how this was scored' : 'Show how this was scored'}</Button>
-    <Collapse in={open}><DataTable head={after ? ['Measure', 'Weight', 'Before', 'After', 'Why'] : ['Measure', 'Weight', 'Score', 'Why']}
-      rows={before.map((d, i) => after ? [d.label, `${d.weight}%`, d.score, after[i].score, after[i].why] : [d.label, `${d.weight}%`, d.score, d.why])} /></Collapse></>
+function Scoring({ t, blocked }: { t: Task; blocked: boolean }) {
+  const [open, setOpen] = useState(false), after: Dim[] | null = blocked ? null : t.after
+  return <div><Button size="tiny" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Hide the scoring' : 'How this was scored'}</Button><Reveal open={open}><div style={{ paddingTop: '.75rem' }}>
+    {!blocked && t.status === 'APPROVED' && <ul style={{ paddingInlineStart: '1.125rem', marginBottom: '.75rem' }} className="measure">{t.reasons.map(r => <li key={r.reason}>{r.reason}</li>)}</ul>}
+    <DataTable label="Risk scoring" head={after ? ['Measure', 'Weight', 'Before', 'After', 'Why'] : ['Measure', 'Weight', 'Score', 'Why']} rows={t.before.map((d, i) => after ? [d.label, `${d.weight}%`, d.score, after[i].score, after[i].why] : [d.label, `${d.weight}%`, d.score, d.why])} /></div></Reveal></div>
 }
 
 function Preview({ data, total }: { data: any; total: number }) {
-  if (typeof data === 'string') return <Typography dir="auto" sx={{ whiteSpace: 'pre-wrap', maxWidth: '78ch', maxHeight: 360, overflow: 'auto' }} tabIndex={0}><WithTokens text={data} /></Typography>
+  if (typeof data === 'string') return <p dir="auto" className="measure" style={{ whiteSpace: 'pre-wrap', maxHeight: '26rem', overflow: 'auto', lineHeight: 1.75 }} tabIndex={0}><WithTokens text={data} /></p>
   if (Array.isArray(data) && data.every(r => r && typeof r === 'object' && !Array.isArray(r))) {
-    const cols = [...new Set(data.flatMap(r => Object.keys(r)))]
-    const cell = (v: any) => v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : typeof v === 'number' ? v.toLocaleString() : String(v)
-    return <><DataTable head={cols} rows={data.map(r => cols.map(c => cell(r[c])))} />{total > data.length && <Typography color="text.secondary">First {data.length} of {total.toLocaleString()} records.</Typography>}</>
+    const cols = [...new Set(data.flatMap(r => Object.keys(r)))], cell = (v: any) => v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : typeof v === 'number' ? v.toLocaleString() : String(v)
+    return <><DataTable label="Protected data" head={cols} rows={data.map(r => cols.map(c => cell(r[c])))} />{total > data.length && <p className="soft small" style={{ marginTop: '.75rem' }}>First {data.length} of {total.toLocaleString()} records</p>}</>
   }
-  return <Box component="pre" tabIndex={0} sx={{ m: 0, overflow: 'auto', maxHeight: 360, fontFamily: 'inherit' }}><WithTokens text={JSON.stringify(data, null, 2)} /></Box>
+  return <pre tabIndex={0} style={{ overflow: 'auto', maxHeight: '26rem', font: 'inherit' }}><WithTokens text={JSON.stringify(data, null, 2)} /></pre>
 }
 
-function JobView({ job, task, open, reload }: { job: Job; task: Task; open: boolean; reload: () => void }) {
-  const main = job.artifacts.find(a => !a.parent_id)
-  const files = job.artifacts.filter(a => a.parent_id && a.release === 'AVAILABLE')
-  const { data: full } = useApi(open && main?.release === 'AVAILABLE' ? `/artifacts/${main.id}` : null)
-  const [exporting, setExporting] = useState(false)
+function JobView({ job, task, open, reload, again, busy }: { job: Job; task: Task; open: boolean; reload: () => void; again?: () => void; busy: boolean }) {
   const { me } = useApp()
-  return <Box sx={{ mt: 3, pt: 2, borderTop: `1px solid ${ink.line}` }}>
-    <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center', color: ink.soft }}>
-      <Status value={main && main.release !== 'AVAILABLE' ? main.release : job.status} /><span>{when(job.created_at)}</span>
-      {job.latency_ms != null && <span>{job.model}, {job.latency_ms < 1000 ? 'under a second' : `${Math.round(job.latency_ms / 1000)} seconds`}</span>}
-      {(job.status === 'QUEUED' || job.status === 'RUNNING') && <Button size="small" onClick={() => api(`/ai/jobs/${job.id}/cancel`, { method: 'POST' }).then(reload)}>Stop</Button>}
-    </Box>
-    {(job.status === 'QUEUED' || job.status === 'RUNNING') && <LinearProgress sx={{ my: 2 }} aria-label="Writing the report" />}
-    {job.error && <Alert severity="error" sx={{ mt: 1.5 }}>{job.error}</Alert>}
-    {main?.release === 'HELD' && <Alert severity="warning" sx={{ mt: 1.5 }}>The report was checked and held. A reviewer has to release it.<Findings a={main} /></Alert>}
-    {main?.release === 'REJECTED' && <Alert severity="error" sx={{ mt: 1.5 }}>A reviewer rejected this report.</Alert>}
-    {main?.release === 'AVAILABLE' && main.scan_findings.length > 0 && <Alert severity="info" sx={{ mt: 1.5 }}><Findings a={main} /></Alert>}
-    {full?.report && job.provider !== 'builtin' && <Typography color="text.secondary" sx={{ mt: 1.5 }}>Written by an AI model. Check its figures and wording against your data before you use it.</Typography>}
-    {full?.report && <Box sx={{ mt: 1 }}><Report md={full.report} /></Box>}
-    {main?.release === 'AVAILABLE' && open && task.department === me.department && <Button variant="contained" sx={{ mt: 2 }} onClick={() => setExporting(true)}>Download report</Button>}
-    {files.length > 0 && <Box sx={{ mt: 2 }}><Typography variant="h3">Files</Typography>{files.map(f => <Box key={f.id} sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-      <a href={`/api/v1/artifacts/${f.id}/download`} style={{ color: ink.petrol, fontWeight: 600 }}>{f.format.toUpperCase()}, {MODES[f.mode].toLowerCase()}</a><span style={{ color: ink.soft }}>{f.classification}, deleted after {when(f.expires_at)}</span></Box>)}</Box>}
-    {exporting && main && <Export art={main} task={task} close={() => { setExporting(false); reload() }} />}
-  </Box>
+  const main = job.artifacts.find(a => !a.parent_id), files = job.artifacts.filter(a => a.parent_id && a.release === 'AVAILABLE'), ready = main?.release === 'AVAILABLE'
+  const [show, setShow] = useState(open), [exporting, setExporting] = useState(false)
+  useEffect(() => setShow(open), [open])
+  const { data: full, error } = useApi(show && ready ? `/artifacts/${main!.id}` : null)
+  return <Card>
+    <div className="row" style={{ justifyContent: 'space-between' }}><div className="row"><Status value={main && !ready ? main.release : job.status} /><span className="soft small">{when(job.created_at)}{job.latency_ms != null && `, ${job.model}, ${job.latency_ms < 1000 ? 'under a second' : `${Math.round(job.latency_ms / 1000)} seconds`}`}</span></div>
+      <div className="row">{active(job) && <Button size="tiny" onClick={() => api(`/ai/jobs/${job.id}/cancel`, { method: 'POST' }).then(reload, reload)}>Stop</Button>}
+        {ready && !open && <Button size="tiny" onClick={() => setShow(!show)} aria-expanded={show}>{show ? 'Hide' : 'Show'}</Button>}
+        {again && <Button icon="pen" onClick={again} disabled={busy}>Write it again</Button>}
+        {ready && show && task.department === me.department && <Button look="main-act" icon="download" onClick={() => setExporting(true)}>Download</Button>}</div></div>
+    {active(job) && <div style={{ marginTop: '1.25rem' }}><Loading rows={6} /></div>}
+    <div className="stack" style={{ marginTop: job.error || main ? '1rem' : 0 }}>
+      {(job.error || error) && <Notice tone="bad">{job.error || error}</Notice>}
+      {main?.release === 'HELD' && <Notice tone="warn">The report was checked and held. A reviewer has to release it.<Findings a={main} /></Notice>}
+      {main?.release === 'REJECTED' && <Notice tone="bad">A reviewer rejected this report.</Notice>}
+      {ready && main!.scan_findings.length > 0 && <Notice><Findings a={main!} /></Notice>}
+      {files.length > 0 && <div><h3>Files</h3>{files.map(f => <p key={f.id}><a href={`/api/v1/artifacts/${f.id}/download`}>{f.format.toUpperCase()}, {MODES[f.mode][0].toLowerCase()}</a> <span className="soft small">{f.classification}, deleted after {when(f.expires_at)}</span></p>)}</div>}
+      {full?.report && <motion.article initial={{ opacity: 0, filter: 'blur(6px)' }} animate={{ opacity: 1, filter: 'blur(0px)' }} transition={{ duration: .45 }}>
+        {job.provider !== 'builtin' && <p className="soft" style={{ marginBottom: '1rem' }}>Written by an AI model. Check its figures and wording against your data before you use it.</p>}<Markdown md={full.report} /></motion.article>}
+    </div>
+    {main && <Export key={String(exporting)} open={exporting} art={main} task={task} close={() => { setExporting(false); reload() }} />}
+  </Card>
 }
-const Findings = ({ a }: { a: Artifact }) => <Box component="ul" sx={{ pl: 2.5, m: 0 }}>{a.scan_findings.map(f => <li key={f.issue}>{f.issue}</li>)}</Box>
-const MODES: Record<string, string> = { tokenized: 'With tokens only', masked: 'With partly hidden values', reidentified: 'With real names and values' }
+const Findings = ({ a }: { a: Artifact }) => <ul>{a.scan_findings.map(f => <li key={f.issue}>{f.issue}</li>)}</ul>
+const MODES: Record<string, [string, string]> = { tokenized: ['With tokens only', 'Nobody can be recognised by name.'], masked: ['With partly hidden values', 'Only the last characters show, such as ****6789.'], reidentified: ['With real names and values', 'Identifies real people. PrivAI deletes its copy after 24 hours.'] }
 
-function Export({ art, task, close }: { art: Artifact; task: Task; close: () => void }) {
+function Export({ open, art, task, close }: { open: boolean; art: Artifact; task: Task; close: () => void }) {
   const { can, say } = useApp()
-  const { data: cat } = useApi('/catalog')
-  const [mode, setMode] = useState('tokenized')
-  const [format, setFormat] = useState('pdf')
+  const { data: cat } = useApi(open ? '/catalog' : null), { data: asked } = useApi<any[]>(open ? '/approvals?status=ALL' : null)
+  const [mode, setMode] = useState('tokenized'), [format, setFormat] = useState('pdf'), [reason, setReason] = useState('')
   const [types, setTypes] = useState<string[]>(task.token_types.includes('PERSON') ? ['PERSON'] : task.token_types)
-  const [reason, setReason] = useState('')
-  const [error, setError] = useState<ApiError | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<ApiError | null>(null), [busy, setBusy] = useState(false)
   const label = (e: string) => cat?.entities.find((x: any) => x.id === e)?.label ?? words(e)
-  const approvals = useApi<any[]>('/approvals?status=ALL').data?.filter(a => a.kind === 'detokenize' && a.target_id === task.id && a.status === 'APPROVED' && a.mine)
+  const approvals = asked?.filter(a => a.kind === 'detokenize' && a.target_id === task.id && a.status === 'APPROVED' && a.mine)
   async function go() {
     setBusy(true); setError(null)
     const send = (approval_id?: string) => api<Artifact>(`/artifacts/${art.id}/finalize`, { body: { mode, format, reason, entity_types: mode === 'tokenized' ? [] : types, approval_id } })
     try {
       let f: Artifact
       try { f = await send() } catch (e) { if ((e as ApiError).needsApproval && approvals?.length) f = await send(approvals[0].id); else throw e }
-      window.location.assign(`/api/v1/artifacts/${f.id}/download`); close()
+      window.location.assign(`/api/v1/artifacts/${f.id}/download`); say('Report downloaded'); close()
     } catch (e) { setError(e as ApiError) } finally { setBusy(false) }
   }
   async function request() {
@@ -124,14 +118,12 @@ function Export({ art, task, close }: { art: Artifact; task: Task; close: () => 
       await api('/tokenization/detokenize/request', { body: { task_id: task.id, tokens, reason } }); say('Request sent to the reviewers'); close()
     } catch (e) { setError(e as ApiError) }
   }
-  return <Dialog open onClose={close} fullWidth maxWidth="sm"><DialogTitle>Download report</DialogTitle><DialogContent sx={{ display: 'grid', gap: 2 }}>
-    <RadioGroup value={mode} onChange={e => { setMode(e.target.value); setError(null) }} aria-label="What the file contains">
-      {Object.entries(MODES).map(([k, v]) => <FormControlLabel key={k} value={k} control={<Radio />} label={v} disabled={k !== 'tokenized' && (!can('detokenize') || !task.token_types.length)} />)}</RadioGroup>
-    {mode !== 'tokenized' && <>
-      <Box><Typography variant="h3">Restore</Typography>{task.token_types.map(e => <FormControlLabel key={e} control={<Checkbox checked={types.includes(e)} onChange={(_, c) => setTypes(c ? [...types, e] : types.filter(x => x !== e))} />} label={label(e)} />)}</Box>
-      <TextField label="Reason" required value={reason} onChange={e => setReason(e.target.value)} helperText="Recorded in the audit trail" />
-      {mode === 'reidentified' && <Typography color="text.secondary">This file will identify real people. PrivAI deletes its copy after 24 hours.</Typography>}</>}
-    <TextField select label="Format" value={format} onChange={e => setFormat(e.target.value)}>{[['pdf', 'PDF'], ['docx', 'Word'], ['xlsx', 'Excel, with the data'], ['csv', 'CSV, data only'], ['html', 'Web page'], ['json', 'JSON']].map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}</TextField>
-    {error && <Alert severity={error.needsApproval ? 'warning' : 'error'} action={error.needsApproval ? <Button color="inherit" onClick={request}>Ask for approval</Button> : undefined}>{error.message}</Alert>}
-  </DialogContent><DialogActions><Button onClick={close}>Cancel</Button><Button variant="contained" onClick={go} disabled={busy || (mode !== 'tokenized' && (!types.length || reason.trim().length < 5))}>Download</Button></DialogActions></Dialog>
+  const real = mode !== 'tokenized'
+  return <Sheet open={open} title="Download report" onClose={close} footer={<><Button onClick={close}>Cancel</Button><Button look="main-act" onClick={go} disabled={busy || (real && (!types.length || reason.trim().length < 5))}>{busy ? 'Preparing' : 'Download'}</Button></>}>
+    <div className="stack" role="radiogroup" aria-label="What the file contains" style={{ gap: '.5rem' }}>{Object.entries(MODES).map(([k, [name, about]]) => <Check key={k} pick radio="mode" checked={mode === k} disabled={k !== 'tokenized' && (!can('detokenize') || !task.token_types.length)} onChange={() => { setMode(k); setError(null) }}><b>{name}</b><br /><span className="soft small">{about}</span></Check>)}</div>
+    <Reveal open={real}><div className="stack"><div><h3>Values to restore</h3>{task.token_types.map(e => <Check key={e} checked={types.includes(e)} onChange={c => setTypes(c ? [...types, e] : types.filter(x => x !== e))}>{label(e)}</Check>)}</div>
+      <TextField label="Reason" required value={reason} onChange={setReason} hint="At least 5 characters. Recorded in the audit trail." /></div></Reveal>
+    <SelectField label="Format" value={format} onChange={setFormat} options={[['pdf', 'PDF'], ['docx', 'Word'], ['xlsx', 'Excel, with the data'], ['csv', 'CSV, data only'], ['html', 'Web page'], ['json', 'JSON']]} />
+    {error && <Notice tone={error.needsApproval ? 'warn' : 'bad'} action={error.needsApproval ? <Button size="tiny" onClick={request}>Ask for approval</Button> : undefined}>{error.message}</Notice>}
+  </Sheet>
 }
